@@ -1,0 +1,162 @@
+import { DOORS, EQUIPMENT, GREENHOUSE, ROOMS, WALL_T, WALLS, type WallSeg } from "./plan";
+
+export type PlanOverlay = "hydronics" | "electrical" | "hvac";
+
+const SCALE = 8;
+const M = 56;
+
+function sx(x: number): number {
+  return M + x * SCALE;
+}
+function sy(y: number): number {
+  return M + (65 - y) * SCALE;
+}
+
+export function renderPlanSvg(overlays: Record<PlanOverlay, boolean>): string {
+  const width = M * 2 + 80 * SCALE + 24;
+  const height = M * 2 + 68 * SCALE;
+  const parts: string[] = [];
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="FreeHouse floor plan">`);
+  parts.push(`<rect width="100%" height="100%" fill="#f7f3eb"/>`);
+  parts.push(`<style>
+    .room { fill: #fffdf8; stroke: none; }
+    .label { font: 11px "Segoe UI", sans-serif; fill: #2a3138; text-anchor: middle; }
+    .label.small { font-size: 9px; }
+    .dim { font: 10px "Segoe UI", sans-serif; fill: #5c5348; text-anchor: middle; }
+    .wall { stroke: #1d232b; stroke-width: ${WALL_T * SCALE}; stroke-linecap: square; fill: none; }
+    .door { stroke: #8a5a32; stroke-width: 1.2; fill: none; }
+    .hydro { stroke: #d4652f; stroke-width: 1.6; fill: none; }
+    .hydro-r { stroke: #1f8ea0; stroke-width: 1.4; fill: none; }
+    .elec { stroke: #b08920; stroke-width: 1.4; fill: none; stroke-dasharray: 4 3; }
+    .hvac { stroke: #5d7388; stroke-width: 3; fill: none; opacity: 0.8; }
+  </style>`);
+
+  for (const room of ROOMS) {
+    const fill = room.id === "pool" ? "#b9dde4" : room.kind === "outdoor" ? "#efe4d4" : room.kind === "glass" ? "#e5f2ea" : "#fffdf8";
+    parts.push(
+      `<rect class="room" x="${sx(room.x)}" y="${sy(room.y + room.d)}" width="${room.w * SCALE}" height="${room.d * SCALE}" fill="${fill}"/>`,
+    );
+  }
+
+  for (const wall of WALLS) parts.push(wallPath(wall));
+
+  // Pool outline
+  parts.push(`<rect x="${sx(30)}" y="${sy(46)}" width="${20 * SCALE}" height="${14 * SCALE}" fill="#8ec9d4" stroke="#1d232b" stroke-width="1.5"/>`);
+  // Kitchen island, dining table, and garage equipment footprints
+  parts.push(`<rect x="${sx(8.5)}" y="${sy(41.5)}" width="${8 * SCALE}" height="${3 * SCALE}" fill="none" stroke="#8a8175"/>`);
+  parts.push(`<rect x="${sx(8.5)}" y="${sy(29.7)}" width="${8 * SCALE}" height="${3.4 * SCALE}" fill="none" stroke="#8a8175"/>`);
+
+  for (const door of DOORS) {
+    const x = sx(door.x);
+    const y = sy(door.y);
+    const r = door.width * SCALE;
+    const rad = (door.angle * Math.PI) / 180;
+    const x2 = x + Math.cos(rad) * r;
+    const y2 = y - Math.sin(rad) * r;
+    const sweep = door.swing > 0 ? 1 : 0;
+    const x3 = x + Math.cos(rad + (door.swing * Math.PI) / 2) * r;
+    const y3 = y - Math.sin(rad + (door.swing * Math.PI) / 2) * r;
+    parts.push(`<path class="door" d="M ${x} ${y} L ${x2} ${y2} A ${r} ${r} 0 0 ${sweep} ${x3} ${y3}"/>`);
+  }
+
+  for (const room of ROOMS) {
+    const spot = labelSpot(room);
+    const cls = room.w < 6 || room.d < 6 ? "label small" : "label";
+    if (spot.rotate) {
+      parts.push(`<text class="${cls}" x="${spot.x}" y="${spot.y}" transform="rotate(-90 ${spot.x} ${spot.y})">${escapeXml(room.name)}</text>`);
+      parts.push(`<text class="dim" x="${spot.x + 12}" y="${spot.y}" transform="rotate(-90 ${spot.x + 12} ${spot.y})">${room.w}' × ${room.d}'</text>`);
+    } else {
+      parts.push(`<text class="${cls}" x="${spot.x}" y="${spot.y}">${escapeXml(shortName(room))}</text>`);
+      if (room.w >= 8 && room.d >= 6) {
+        parts.push(`<text class="dim" x="${spot.x}" y="${spot.y + 12}">${room.w}' × ${room.d}'</text>`);
+      }
+    }
+  }
+
+  if (overlays.hydronics) {
+    parts.push(`<path class="hydro" d="M ${sx(5.4)} ${sy(17)} L ${sx(11.4)} ${sy(17)} L ${sx(20)} ${sy(16)} L ${sx(40)} ${sy(10)} L ${sx(68)} ${sy(28)}"/>`);
+    parts.push(`<path class="hydro-r" d="M ${sx(68)} ${sy(28)} L ${sx(40)} ${sy(12)} L ${sx(18)} ${sy(8)} L ${sx(11)} ${sy(16)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(12)} ${sy(17)} L ${sx(8)} ${sy(40)} L ${sx(7)} ${sy(56)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(20)} ${sy(18)} L ${sx(40)} ${sy(34)} L ${sx(52)} ${sy(38)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(20)} ${sy(16)} L ${sx(60)} ${sy(22)}"/>`);
+  }
+  if (overlays.electrical) {
+    parts.push(`<path class="elec" d="M ${sx(12)} ${sy(40)} L ${sx(5)} ${sy(8)} L ${sx(22)} ${sy(5)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(5)} ${sy(11)} L ${sx(40)} ${sy(12)} L ${sx(66)} ${sy(30)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(40)} ${sy(36)} L ${sx(8)} ${sy(8)}"/>`);
+  }
+  if (overlays.hvac) {
+    parts.push(`<path class="hvac" d="M ${sx(4)} ${sy(24)} L ${sx(22)} ${sy(24)}"/>`);
+    parts.push(`<path class="hvac" d="M ${sx(40)} ${sy(4)} L ${sx(40)} ${sy(22)}"/>`);
+    parts.push(`<path class="hvac" d="M ${sx(56.5)} ${sy(10)} L ${sx(56.5)} ${sy(34)}"/>`);
+    parts.push(`<path class="hvac" d="M ${sx(60)} ${sy(30)} L ${sx(76)} ${sy(30)}"/>`);
+  }
+
+  for (const eq of EQUIPMENT.filter((e) => ["b300", "cdu", "buffer", "spa", "sauna"].includes(e.id))) {
+    parts.push(
+      `<rect x="${sx(eq.x)}" y="${sy(eq.y + eq.d)}" width="${eq.w * SCALE}" height="${eq.d * SCALE}" fill="none" stroke="#5c5348" stroke-dasharray="2 2"/>`,
+    );
+  }
+
+  // Dimension strings
+  dimH(parts, 0, 80, -2.2, `80'-0"`);
+  dimV(parts, 0, 50, -3.2, `50'-0"`);
+  dimH(parts, GREENHOUSE.x, GREENHOUSE.x + GREENHOUSE.w, 66.6, `15'-0"`);
+  dimV(parts, 50, 65, -1.6, `15'-0"`);
+  dimH(parts, 25, 55, 51.6, `30'-0" patio`);
+  dimH(parts, 30, 50, 47.2, `20'-0" pool`);
+
+  parts.push(`<text class="dim" x="${sx(40)}" y="${height - 16}">FreeHouse preliminary plan · 1 unit = 1 ft · wall thickness 6 in shown · not for construction</text>`);
+  parts.push(`</svg>`);
+  return parts.join("");
+}
+
+function shortName(room: { id: string; name: string }): string {
+  if (room.id === "utility") return "Util.";
+  if (room.id === "landing") return "Landing";
+  if (room.id === "primaryCloset") return "P. Closet";
+  if (room.id === "primaryBath") return "P. Bath";
+  return room.name;
+}
+
+function labelSpot(room: { id: string; x: number; y: number; w: number; d: number }): { x: number; y: number; rotate?: boolean } {
+  if (room.id === "utility") return { x: sx(-2.4), y: sy(10.5), rotate: true };
+  if (room.id === "patio") return { x: sx(40), y: sy(28.2) };
+  if (room.id === "pool") return { x: sx(40), y: sy(39) };
+  if (room.id === "closet1") return { x: sx(60.5), y: sy(28) };
+  if (room.id === "bed1") return { x: sx(71), y: sy(30) };
+  if (room.id === "closet2") return { x: sx(60.5), y: sy(15) };
+  if (room.id === "bed2") return { x: sx(71), y: sy(13.5) };
+  if (room.id === "laundry") return { x: sx(63), y: sy(23) };
+  if (room.id === "landing") return { x: sx(63), y: sy(19.5) };
+  if (room.id === "hall") return { x: sx(56.5), y: sy(22), rotate: true };
+  return { x: sx(room.x + room.w / 2), y: sy(room.y + room.d / 2) };
+}
+
+function wallPath(wall: WallSeg): string {
+  return `<line class="wall" x1="${sx(wall.x1)}" y1="${sy(wall.y1)}" x2="${sx(wall.x2)}" y2="${sy(wall.y2)}"/>`;
+}
+
+function dimH(parts: string[], x1: number, x2: number, y: number, label: string): void {
+  parts.push(`<line x1="${sx(x1)}" y1="${sy(y)}" x2="${sx(x2)}" y2="${sy(y)}" stroke="#5c5348" stroke-width="0.8"/>`);
+  parts.push(`<text class="dim" x="${(sx(x1) + sx(x2)) / 2}" y="${sy(y) - 4}">${label}</text>`);
+}
+
+function dimV(parts: string[], y1: number, y2: number, x: number, label: string): void {
+  parts.push(`<line x1="${sx(x)}" y1="${sy(y1)}" x2="${sx(x)}" y2="${sy(y2)}" stroke="#5c5348" stroke-width="0.8"/>`);
+  parts.push(`<text class="dim" x="${sx(x) - 8}" y="${(sy(y1) + sy(y2)) / 2}" transform="rotate(-90 ${sx(x) - 8} ${(sy(y1) + sy(y2)) / 2})">${label}</text>`);
+}
+
+function escapeXml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function downloadText(filename: string, text: string, type: string): void {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
