@@ -2,14 +2,17 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import {
+  DOOR_H,
   EQUIPMENT,
   GREENHOUSE,
   ROOF_PLATES,
   ROOMS,
+  SLIDER_H,
   WALL_H,
   WALL_T,
   WALLS,
   type Equipment,
+  type Opening,
   type Room,
   type WallSeg,
 } from "./plan";
@@ -73,7 +76,13 @@ export function createViewer(
   controls.maxDistance = 220;
   controls.screenSpacePanning = true;
 
-  scene.add(new THREE.HemisphereLight("#f4efe6", "#6d7c6a", 0.85));
+  scene.add(new THREE.HemisphereLight("#f4efe6", "#6d7c6a", 0.95));
+  const fill = new THREE.PointLight("#fff4e4", 18, 70, 1.6);
+  fill.position.set(0, 7, 4);
+  scene.add(fill);
+  const patioFill = new THREE.PointLight("#eef6ff", 14, 55, 1.7);
+  patioFill.position.set(0, 7, -8);
+  scene.add(patioFill);
   const sun = new THREE.DirectionalLight("#fff6e8", 1.35);
   sun.position.set(40, 70, 30);
   sun.castShadow = true;
@@ -94,6 +103,7 @@ export function createViewer(
   scene.add(ground);
 
   const realistic = new THREE.Group();
+  const architecture = new THREE.Group();
   const wire = new THREE.Group();
   const plumbing = new THREE.Group();
   const electrical = new THREE.Group();
@@ -101,23 +111,27 @@ export function createViewer(
   const dimensions = new THREE.Group();
   const roofGroup = new THREE.Group();
   scene.add(realistic, wire, plumbing, electrical, hvac, dimensions);
-  realistic.add(roofGroup);
+  realistic.add(architecture, roofGroup);
 
   const pickables: THREE.Object3D[] = [];
-  const wallMeshes: THREE.Mesh[] = [];
   const flowMarkers: { mesh: THREE.Mesh; curve: THREE.Curve<THREE.Vector3>; speed: number; t: number }[] = [];
 
   const mats = {
     wall: new THREE.MeshStandardMaterial({ color: "#efe8dc", roughness: 0.86 }),
     wallExt: new THREE.MeshStandardMaterial({ color: "#e7dfd2", roughness: 0.9 }),
-    glass: new THREE.MeshPhysicalMaterial({
-      color: "#c5e4ea",
+    glass: new THREE.MeshStandardMaterial({
+      color: "#8ec9d8",
       transparent: true,
-      opacity: 0.35,
-      roughness: 0.05,
-      metalness: 0,
-      transmission: 0.6,
-      thickness: 0.2,
+      opacity: 0.38,
+      roughness: 0.12,
+      metalness: 0.15,
+    }),
+    frost: new THREE.MeshStandardMaterial({
+      color: "#d5e2e4",
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.7,
+      metalness: 0.04,
     }),
     roof: new THREE.MeshStandardMaterial({ color: "#3a4148", roughness: 0.7 }),
     solar: new THREE.MeshStandardMaterial({ color: "#2f6fbf", metalness: 0.25, roughness: 0.32 }),
@@ -136,13 +150,15 @@ export function createViewer(
     }),
     metal: new THREE.MeshStandardMaterial({ color: "#8d949c", metalness: 0.6, roughness: 0.35 }),
     dark: new THREE.MeshStandardMaterial({ color: "#1c2128", roughness: 0.45 }),
+    frame: new THREE.MeshStandardMaterial({ color: "#2a3138", metalness: 0.35, roughness: 0.38 }),
+    door: new THREE.MeshStandardMaterial({ color: "#8d5a34", roughness: 0.62 }),
     accent: new THREE.MeshStandardMaterial({ color: "#c4a574", roughness: 0.5 }),
     plant: new THREE.MeshStandardMaterial({ color: "#3f7a45", roughness: 0.8 }),
     car: new THREE.MeshStandardMaterial({ color: "#e7edf2", metalness: 0.25, roughness: 0.4 }),
   };
 
   buildFloors(realistic, mats, pickables);
-  buildWalls(realistic, mats, wallMeshes, pickables);
+  buildWalls(architecture, mats, pickables);
   buildRoof(roofGroup, mats);
   buildGreenhouse(realistic, mats, pickables);
   buildPool(realistic, mats, pickables);
@@ -190,12 +206,7 @@ export function createViewer(
     hvac.visible = layers.hvac;
     dimensions.visible = layers.dimensions;
     labelRoot.style.display = layers.dimensions ? "block" : "none";
-    const wallScale = cutaway ? 0.38 : 1;
-    for (const mesh of wallMeshes) {
-      const baseY = Number(mesh.userData.baseY ?? WALL_H / 2);
-      mesh.scale.y = wallScale;
-      mesh.position.y = baseY * wallScale;
-    }
+    architecture.scale.y = 1;
   }
   applyLayers();
 
@@ -229,10 +240,10 @@ export function createViewer(
     const presets: Record<string, { pos: [number, number, number]; target: [number, number, number]; cut?: boolean }> = {
       isometric: { pos: [62, 78, 74], target: [0, 1, -2] },
       top: { pos: [0, 145, 6], target: [0, 0, -2] },
-      pool: { pos: [14, 34, 30], target: [1, 0, -8] },
+      pool: { pos: [0, 20, -34], target: [0, 3.2, -4] },
       compute: { pos: [-28, 20, 40], target: [-31, 2, 16], cut: true },
       solar: { pos: [18, 92, 52], target: [0, 8, 2] },
-      interior: { pos: [16, 32, 40], target: [-4, 2, 2], cut: true },
+      interior: { pos: [26, 38, 30], target: [16, 1.2, 4], cut: true },
     };
     const p = presets[name] ?? presets.isometric;
     if (p.cut) cutaway = true;
@@ -357,40 +368,36 @@ function inspectRoom(room: Room): Inspectable {
 function buildWalls(
   group: THREE.Group,
   mats: Record<string, THREE.Material>,
-  wallMeshes: THREE.Mesh[],
   pickables: THREE.Object3D[],
 ): void {
   for (const seg of WALLS) {
+    const len = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
+    if (len < 0.05) continue;
     const low = isPatioWall(seg);
     const height = low ? 3.2 : WALL_H;
     const pieces = splitWall(seg, height);
     for (const piece of pieces) {
-      const mat = piece.glass ? mats.glass : seg.exterior ? mats.wallExt : mats.wall;
+      const mat = seg.exterior ? mats.wallExt : mats.wall;
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(piece.length, piece.height, WALL_T), mat);
       mesh.position.set(wx(piece.cx), piece.y, wz(piece.cy));
       mesh.rotation.y = piece.rot;
-      mesh.castShadow = !piece.glass;
+      mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.wall = true;
-      mesh.userData.baseY = piece.y;
-      mesh.userData.baseH = piece.height;
       group.add(mesh);
-      if (!piece.glass && !low) wallMeshes.push(mesh);
-      if (piece.glass) {
-        mesh.userData.inspect = {
-          title: "Glazing",
-          lines: ["High-efficiency glass", "Patio sliders are barrier-free"],
-        };
-        pickables.push(mesh);
-      }
+    }
+    if (low) continue;
+    for (const placed of placedOpenings(seg)) {
+      if (placed.op.kind === "window") addWindow(group, mats, pickables, placed);
+      else if (placed.op.kind === "slider") addSlider(group, mats, pickables, placed);
+      else if (placed.op.kind === "door") addDoor(group, mats, pickables, placed);
+      else if (placed.op.kind === "garage") addGarageDoor(group, mats, placed);
     }
   }
 }
 
 function isPatioWall(seg: WallSeg): boolean {
-  const north = seg.y1 === 50 && seg.y2 === 50 && seg.x1 >= 25 && seg.x2 <= 55;
-  const east = seg.x1 === 55 && seg.x2 === 55 && seg.y1 >= 25 && seg.y2 <= 50;
-  return north || east;
+  return seg.y1 === 50 && seg.y2 === 50 && seg.x1 >= 25 && seg.x2 <= 55;
 }
 
 interface WallPiece {
@@ -400,45 +407,242 @@ interface WallPiece {
   height: number;
   y: number;
   rot: number;
-  glass?: boolean;
+}
+
+interface PlacedOpening {
+  op: Opening;
+  cx: number;
+  cy: number;
+  yaw: number;
+  width: number;
+  hx: number;
+  hy: number;
+}
+
+function wallAxes(seg: WallSeg): { len: number; ux: number; uy: number; yaw: number } {
+  const dx = seg.x2 - seg.x1;
+  const dy = seg.y2 - seg.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  return { len, ux: dx / len, uy: dy / len, yaw: Math.atan2(-(seg.y2 - seg.y1), seg.x2 - seg.x1) };
+}
+
+function placedOpenings(seg: WallSeg): PlacedOpening[] {
+  const { len, ux, uy, yaw } = wallAxes(seg);
+  return [...(seg.openings ?? [])]
+    .sort((a, b) => a.at - b.at)
+    .map((op) => {
+      const a = Math.max(0, op.at);
+      const b = Math.min(len, op.at + op.width);
+      const mid = a + (b - a) / 2;
+      return {
+        op,
+        cx: seg.x1 + ux * mid,
+        cy: seg.y1 + uy * mid,
+        yaw,
+        width: b - a,
+        hx: seg.x1 + ux * a,
+        hy: seg.y1 + uy * a,
+      };
+    })
+    .filter((p) => p.width > 0.2);
 }
 
 function splitWall(seg: WallSeg, fullH: number): WallPiece[] {
-  const dx = seg.x2 - seg.x1;
-  const dy = seg.y2 - seg.y1;
-  const len = Math.hypot(dx, dy);
-  const rot = Math.atan2(dy, dx) * -1;
-  // Three rotation: wall box length is local X. Plan angle from +X toward +Y.
-  // world: +X plan = +X, +Y plan = -Z, so rotation.y = atan2(planDy, planDx) but Z is flipped.
-  const yaw = Math.atan2(-(seg.y2 - seg.y1), seg.x2 - seg.x1);
-  void rot;
+  const { len, ux, uy, yaw } = wallAxes(seg);
   const openings = [...(seg.openings ?? [])].sort((a, b) => a.at - b.at);
   const pieces: WallPiece[] = [];
   let cursor = 0;
   const pointAt = (dist: number) => ({
-    x: seg.x1 + (dx / len) * dist,
-    y: seg.y1 + (dy / len) * dist,
+    x: seg.x1 + ux * dist,
+    y: seg.y1 + uy * dist,
   });
-  const pushSolid = (a: number, b: number, h: number, y: number, glass = false) => {
-    if (b - a < 0.05) return;
+  const pushSolid = (a: number, b: number, h: number, y: number) => {
+    if (b - a < 0.05 || h < 0.05) return;
     const mid = pointAt((a + b) / 2);
-    pieces.push({ cx: mid.x, cy: mid.y, length: b - a, height: h, y, rot: yaw, glass });
+    pieces.push({ cx: mid.x, cy: mid.y, length: b - a, height: h, y, rot: yaw });
   };
   for (const op of openings) {
     const a = Math.max(0, op.at);
     const b = Math.min(len, op.at + op.width);
     pushSolid(cursor, a, fullH, fullH / 2);
     const sill = op.sill ?? 0;
-    const oh = op.height ?? (op.kind === "window" ? 4 : 8);
+    const oh = op.height ?? (op.kind === "window" ? 4.75 : op.kind === "door" ? DOOR_H : SLIDER_H);
     if (sill > 0) pushSolid(a, b, sill, sill / 2);
     const headBase = sill + oh;
     if (headBase < fullH) pushSolid(a, b, fullH - headBase, headBase + (fullH - headBase) / 2);
-    if (op.kind === "window" || op.kind === "slider") pushSolid(a, b, oh, sill + oh / 2, true);
-    if (op.kind === "garage") pushSolid(a, b, oh, oh / 2, false);
     cursor = b;
   }
   pushSolid(cursor, len, fullH, fullH / 2);
   return pieces;
+}
+
+function addOrientedBox(
+  group: THREE.Group,
+  mat: THREE.Material,
+  cx: number,
+  y: number,
+  cy: number,
+  yaw: number,
+  length: number,
+  height: number,
+  depth: number,
+  shadow = true,
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, height, depth), mat);
+  mesh.position.set(wx(cx), y, wz(cy));
+  mesh.rotation.y = yaw;
+  mesh.castShadow = shadow;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+function addWindow(
+  group: THREE.Group,
+  mats: Record<string, THREE.Material>,
+  pickables: THREE.Object3D[],
+  placed: PlacedOpening,
+): void {
+  const sill = placed.op.sill ?? 3;
+  const height = placed.op.height ?? 4.75;
+  const frame = 0.14;
+  const glassMat = placed.op.frosted ? mats.frost : mats.glass;
+  const midY = sill + height / 2;
+  addOrientedBox(group, mats.frame, placed.cx, sill + frame / 2, placed.cy, placed.yaw, placed.width, frame, WALL_T + 0.06);
+  addOrientedBox(group, mats.frame, placed.cx, sill + height - frame / 2, placed.cy, placed.yaw, placed.width, frame, WALL_T + 0.06);
+  const { ux, uy } = axesFromYaw(placed.yaw);
+  const jamb = placed.width / 2 - frame / 2;
+  addOrientedBox(group, mats.frame, placed.cx - ux * jamb, midY, placed.cy - uy * jamb, placed.yaw, frame, height, WALL_T + 0.06);
+  addOrientedBox(group, mats.frame, placed.cx + ux * jamb, midY, placed.cy + uy * jamb, placed.yaw, frame, height, WALL_T + 0.06);
+  if (placed.width >= 3.4) {
+    addOrientedBox(group, mats.frame, placed.cx, midY, placed.cy, placed.yaw, 0.08, height - frame * 2, 0.1, false);
+  }
+  if (height >= 3.6) {
+    addOrientedBox(group, mats.frame, placed.cx, midY, placed.cy, placed.yaw, placed.width - frame * 2, 0.08, 0.1, false);
+  }
+  const glass = addOrientedBox(
+    group,
+    glassMat,
+    placed.cx,
+    midY,
+    placed.cy,
+    placed.yaw,
+    Math.max(0.3, placed.width - frame * 2),
+    Math.max(0.3, height - frame * 2),
+    0.06,
+    false,
+  );
+  glass.userData.inspect = {
+    title: placed.op.frosted ? "Frosted bath window" : "Residential window",
+    lines: placed.op.frosted
+      ? [`Sill ${sill}' · head ${(sill + height).toFixed(2)}'`, "Obscure glass for privacy"]
+      : [`Sill ${sill}' · head ${(sill + height).toFixed(2)}'`, "Frame, mullion, and insulated glass"],
+  };
+  pickables.push(glass);
+}
+
+function addSlider(
+  group: THREE.Group,
+  mats: Record<string, THREE.Material>,
+  pickables: THREE.Object3D[],
+  placed: PlacedOpening,
+): void {
+  const height = placed.op.height ?? SLIDER_H;
+  const frame = 0.16;
+  const { ux, uy } = axesFromYaw(placed.yaw);
+  addOrientedBox(group, mats.frame, placed.cx, 0.06, placed.cy, placed.yaw, placed.width + 0.1, 0.12, WALL_T + 0.18);
+  addOrientedBox(group, mats.frame, placed.cx, height - 0.08, placed.cy, placed.yaw, placed.width + 0.1, 0.16, WALL_T + 0.12);
+  const jamb = placed.width / 2 - frame / 2;
+  addOrientedBox(group, mats.frame, placed.cx - ux * jamb, height / 2, placed.cy - uy * jamb, placed.yaw, frame, height, WALL_T + 0.08);
+  addOrientedBox(group, mats.frame, placed.cx + ux * jamb, height / 2, placed.cy + uy * jamb, placed.yaw, frame, height, WALL_T + 0.08);
+
+  const panels = placed.width >= 16 ? 4 : 3;
+  const panelW = (placed.width - frame * 2) / panels;
+  for (let i = 0; i < panels; i++) {
+    const along = -placed.width / 2 + frame + panelW * (i + 0.5);
+    const slid = i === panels - 1 ? panelW * 0.42 : 0;
+    const px = placed.cx + ux * (along + slid);
+    const py = placed.cy + uy * (along + slid);
+    addOrientedBox(group, mats.frame, px, height / 2, py, placed.yaw, panelW - 0.04, height - 0.28, 0.08, false);
+    const glass = addOrientedBox(
+      group,
+      mats.glass,
+      px,
+      height / 2,
+      py,
+      placed.yaw,
+      panelW - 0.22,
+      height - 0.5,
+      0.04,
+      false,
+    );
+    glass.userData.inspect = {
+      title: "Patio sliding glass door",
+      lines: [`${placed.width}' multi-panel slider`, "Floor to 8 ft header", "Dark frames, tracks, and handles"],
+    };
+    pickables.push(glass);
+    const handleAlong = i === panels - 1 ? panelW * 0.28 : -panelW * 0.28;
+    addOrientedBox(
+      group,
+      mats.metal,
+      px + ux * handleAlong,
+      3.4,
+      py + uy * handleAlong,
+      placed.yaw,
+      0.08,
+      0.7,
+      0.12,
+      false,
+    );
+  }
+}
+
+function addDoor(
+  group: THREE.Group,
+  mats: Record<string, THREE.Material>,
+  pickables: THREE.Object3D[],
+  placed: PlacedOpening,
+): void {
+  const height = placed.op.height ?? DOOR_H;
+  const frame = 0.12;
+  const { ux, uy } = axesFromYaw(placed.yaw);
+  addOrientedBox(group, mats.frame, placed.cx, height + frame / 2, placed.cy, placed.yaw, placed.width + frame * 2, frame, WALL_T + 0.04);
+  const jamb = placed.width / 2 + frame / 2;
+  addOrientedBox(group, mats.frame, placed.cx - ux * jamb, height / 2, placed.cy - uy * jamb, placed.yaw, frame, height, WALL_T + 0.04);
+  addOrientedBox(group, mats.frame, placed.cx + ux * jamb, height / 2, placed.cy + uy * jamb, placed.yaw, frame, height, WALL_T + 0.04);
+
+  const hinge = new THREE.Group();
+  hinge.position.set(wx(placed.hx), 0, wz(placed.hy));
+  hinge.rotation.y = Math.atan2(uy, ux) + 0.55;
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(placed.width - 0.08, height - 0.08, 0.12), mats.door);
+  leaf.position.set((placed.width - 0.08) / 2, (height - 0.08) / 2, 0);
+  leaf.castShadow = true;
+  leaf.userData.inspect = {
+    title: "Door",
+    lines: [`${placed.width}' × ${height}' residential door`, "Framed opening with lever handle"],
+  };
+  hinge.add(leaf);
+  pickables.push(leaf);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.08), mats.metal);
+  handle.position.set(placed.width - 0.38, 3.15, 0.1);
+  hinge.add(handle);
+  group.add(hinge);
+}
+
+function addGarageDoor(
+  group: THREE.Group,
+  mats: Record<string, THREE.Material>,
+  placed: PlacedOpening,
+): void {
+  const height = placed.op.height ?? 8;
+  addOrientedBox(group, mats.dark, placed.cx, height / 2, placed.cy, placed.yaw, placed.width - 0.1, height - 0.1, 0.12);
+  for (let i = 1; i < 4; i++) {
+    addOrientedBox(group, mats.metal, placed.cx, (height / 4) * i, placed.cy, placed.yaw, placed.width - 0.3, 0.05, 0.14, false);
+  }
+}
+
+function axesFromYaw(yaw: number): { ux: number; uy: number } {
+  return { ux: Math.cos(yaw), uy: -Math.sin(yaw) };
 }
 
 function buildRoof(group: THREE.Group, mats: Record<string, THREE.Material>): void {

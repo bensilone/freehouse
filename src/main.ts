@@ -42,7 +42,7 @@ app.innerHTML = `
         <div class="stack" id="layer-toggles"></div>
         <h2>Camera</h2>
         <div class="stack" id="camera-presets"></div>
-        <label class="toggle"><input type="checkbox" id="cutaway" /> Roof / wall cutaway</label>
+        <label class="toggle"><input type="checkbox" id="cutaway" /> Roof cutaway</label>
         <h2 style="margin-top:16px">Legend</h2>
         <div class="legend">
           <div><i class="swatch" style="background:#e07a3d"></i>Hot hydronic supply</div>
