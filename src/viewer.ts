@@ -9,6 +9,7 @@ import {
   buildGreenhousePlants,
   buildHeroTech,
   buildLandscape,
+  buildScreenCage,
   buildNightLights,
   buildPoolAndSpa,
   buildWinterAccents,
@@ -139,8 +140,9 @@ export function createViewer(
   const hvac = new THREE.Group();
   const dimensions = new THREE.Group();
   const roofGroup = new THREE.Group();
+  const screenRoof = new THREE.Group();
   scene.add(realistic, landscape, winterFx, wire, plumbing, electrical, hvac, dimensions);
-  realistic.add(architecture, roofGroup);
+  realistic.add(architecture, roofGroup, screenRoof);
 
   const plinth = new THREE.Mesh(
     new THREE.CylinderGeometry(48, 50, 0.7, 48),
@@ -226,6 +228,7 @@ export function createViewer(
   buildWalls(architecture, mats, pickables);
   buildRoof(roofGroup, mats);
   buildGreenhouseGlass(realistic, mats as ArchMats, pickables);
+  buildScreenCage(realistic, screenRoof, mats as ArchMats);
   const waters = buildPoolAndSpa(realistic, mats as ArchMats, pickables);
   buildFurniture(realistic, mats as ArchMats);
   buildHeroTech(realistic, mats as ArchMats, pickables);
@@ -318,6 +321,7 @@ export function createViewer(
     });
     const mepOn = layers.plumbing || layers.electrical || layers.hvac;
     roofGroup.visible = !cutaway && (layers.realistic || layers.wireframe);
+    screenRoof.visible = !cutaway && layers.realistic;
     roofGroup.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       const mat = obj.material;
@@ -690,8 +694,8 @@ function buildWalls(
   }
 }
 
-function isPatioWall(seg: WallSeg): boolean {
-  return seg.y1 === 50 && seg.y2 === 50 && seg.x1 >= 25 && seg.x2 <= 55;
+function isPatioWall(_seg: WallSeg): boolean {
+  return false;
 }
 
 function isGreenhouseWall(seg: WallSeg): boolean {
@@ -861,7 +865,11 @@ function addSlider(
     const slid = i === panels - 1 ? panelW * 0.42 : 0;
     const px = placed.cx + ux * (along + slid);
     const py = placed.cy + uy * (along + slid);
-    addOrientedBox(group, mats.frame, px, height / 2, py, placed.yaw, panelW - 0.04, height - 0.28, 0.08, false);
+    const stile = 0.07;
+    addOrientedBox(group, mats.frame, px - ux * (panelW / 2 - stile / 2), height / 2, py - uy * (panelW / 2 - stile / 2), placed.yaw, stile, height - 0.28, 0.08, false);
+    addOrientedBox(group, mats.frame, px + ux * (panelW / 2 - stile / 2), height / 2, py + uy * (panelW / 2 - stile / 2), placed.yaw, stile, height - 0.28, 0.08, false);
+    addOrientedBox(group, mats.frame, px, 0.22, py, placed.yaw, panelW - 0.04, stile, 0.08, false);
+    addOrientedBox(group, mats.frame, px, height - 0.28, py, placed.yaw, panelW - 0.04, stile, 0.08, false);
     const glass = addOrientedBox(
       group,
       mats.glass,
@@ -869,8 +877,8 @@ function addSlider(
       height / 2,
       py,
       placed.yaw,
-      panelW - 0.22,
-      height - 0.5,
+      panelW - 0.18,
+      height - 0.42,
       0.04,
       false,
     );
@@ -957,20 +965,19 @@ function buildRoof(group: THREE.Group, mats: Record<string, THREE.Material>): vo
     parapet.position.set(wx(plate.x + plate.w / 2), WALL_H + 0.7, wz(plate.y - 0.2));
     group.add(parapet);
 
-    const cols = Math.floor((plate.w - 2) / 3.4);
-    const rows = Math.floor((plate.d - 2) / 5.4);
+    const cols = Math.max(1, Math.round(plate.w / 3.3));
+    const rows = Math.max(1, Math.round(plate.d / 5.2));
+    const cellW = plate.w / cols;
+    const cellD = plate.d / rows;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const px = plate.x + 1.4 + c * 3.4 + 1.55;
-        const py = plate.y + 1.4 + r * 5.4 + 2.5;
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.08, 5.15), mats.solarFrame);
-        frame.position.set(wx(px), WALL_H + 0.54, wz(py));
-        group.add(frame);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.1, 4.95), mats.solar);
-        panel.position.set(wx(px), WALL_H + 0.64, wz(py));
+        const px = plate.x + cellW * (c + 0.5);
+        const py = plate.y + cellD * (r + 0.5);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(cellW - 0.04, 0.1, cellD - 0.04), mats.solar);
+        panel.position.set(wx(px), WALL_H + 0.54, wz(py));
         panel.userData.inspect = {
           title: "Solar PV",
-          lines: ["Flat-roof array on enclosed roof plates", "Patio and pool stay open to sky", "Feeds inverters and battery wall"],
+          lines: ["Full-coverage flat-roof array", "Patio stays open under the screen cage", "Feeds inverters and battery wall"],
         };
         group.add(panel);
       }
