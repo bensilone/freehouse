@@ -470,14 +470,52 @@ export function createViewer(
     if (keys.has("arrowright")) walkYaw -= turn * dt;
     const forward = new THREE.Vector3(Math.sin(walkYaw), 0, Math.cos(walkYaw));
     const right = new THREE.Vector3(Math.cos(walkYaw), 0, -Math.sin(walkYaw));
-    if (keys.has("arrowup") || keys.has("w")) camera.position.addScaledVector(forward, speed * dt);
-    if (keys.has("arrowdown") || keys.has("s")) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys.has("a")) camera.position.addScaledVector(right, -speed * dt);
-    if (keys.has("d")) camera.position.addScaledVector(right, speed * dt);
-    camera.position.x = Math.max(-46, Math.min(46, camera.position.x));
-    camera.position.z = Math.max(-40, Math.min(36, camera.position.z));
-    camera.position.y = EYE;
+    const next = camera.position.clone();
+    if (keys.has("arrowup") || keys.has("w")) next.addScaledVector(forward, speed * dt);
+    if (keys.has("arrowdown") || keys.has("s")) next.addScaledVector(forward, -speed * dt);
+    if (keys.has("a")) next.addScaledVector(right, -speed * dt);
+    if (keys.has("d")) next.addScaledVector(right, speed * dt);
+    next.x = Math.max(-46, Math.min(46, next.x));
+    next.z = Math.max(-40, Math.min(36, next.z));
+    next.y = EYE;
+    if (canWalk(next.x + 40, 30 - next.z)) camera.position.copy(next);
+    else {
+      const slideX = camera.position.clone();
+      slideX.x = next.x;
+      slideX.y = EYE;
+      const slideZ = camera.position.clone();
+      slideZ.z = next.z;
+      slideZ.y = EYE;
+      if (canWalk(slideX.x + 40, 30 - slideX.z)) camera.position.copy(slideX);
+      else if (canWalk(slideZ.x + 40, 30 - slideZ.z)) camera.position.copy(slideZ);
+    }
     applyWalkLook();
+  }
+
+  function canWalk(planX: number, planY: number): boolean {
+    const radius = 0.7;
+    for (const wall of WALLS) {
+      const dx = wall.x2 - wall.x1;
+      const dy = wall.y2 - wall.y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.05) continue;
+      const ux = dx / len;
+      const uy = dy / len;
+      const relX = planX - wall.x1;
+      const relY = planY - wall.y1;
+      const along = relX * ux + relY * uy;
+      const dist = Math.abs(relX * uy - relY * ux);
+      if (along < -radius || along > len + radius || dist > WALL_T / 2 + radius) continue;
+      const openings = wall.openings ?? [];
+      const inOpening = openings.some((op) => {
+        if (op.kind === "window") return false;
+        const a = op.at + 0.15;
+        const b = op.at + op.width - 0.15;
+        return along >= a && along <= b;
+      });
+      if (!inOpening) return false;
+    }
+    return true;
   }
 
   function frame(): void {
