@@ -105,6 +105,12 @@ button { cursor: pointer; }
   border-radius: 8px;
   padding: 7px 10px;
 }
+.stack button.active-time {
+  border-color: var(--copper);
+  color: var(--copper);
+}
+.sun-slider { flex-direction: column; align-items: stretch; gap: 6px; margin: 0 0 16px; }
+.sun-slider input { width: 100%; }
 
 .stage {
   position: relative;

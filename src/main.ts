@@ -16,7 +16,7 @@ import {
   type EconInputs,
 } from "./economics";
 import { downloadText, renderPlanSvg, type PlanOverlay } from "./plan2d";
-import { createViewer, type LayerId, type ViewerHandle } from "./viewer";
+import { createViewer, type LayerId, type TimeOfDay, type ViewerHandle } from "./viewer";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Missing #app");
@@ -42,6 +42,11 @@ app.innerHTML = `
         <div class="stack" id="layer-toggles"></div>
         <h2>Camera</h2>
         <div class="stack" id="camera-presets"></div>
+        <h2>Lighting</h2>
+        <div class="stack" id="time-presets"></div>
+        <label class="toggle sun-slider">Sun angle
+          <input type="range" id="sun-angle" min="0" max="100" value="72" />
+        </label>
         <label class="toggle"><input type="checkbox" id="cutaway" /> Roof cutaway</label>
         <h2 style="margin-top:16px">Legend</h2>
         <div class="legend">
@@ -180,6 +185,34 @@ presetBox.addEventListener("click", (e) => {
 
 document.querySelector("#cutaway")!.addEventListener("change", (e) => {
   viewer.setCutaway((e.target as HTMLInputElement).checked);
+});
+
+const timeBox = document.querySelector("#time-presets")!;
+const timeModes: [TimeOfDay, string, number][] = [
+  ["day", "Day", 72],
+  ["golden", "Golden Hour", 28],
+  ["night", "Night", 8],
+];
+for (const [id, name] of timeModes) {
+  const btn = document.createElement("button");
+  btn.textContent = name;
+  btn.dataset.time = id;
+  if (id === "day") btn.classList.add("active-time");
+  timeBox.appendChild(btn);
+}
+const sunSlider = document.querySelector<HTMLInputElement>("#sun-angle")!;
+timeBox.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest("button");
+  const mode = btn?.dataset.time as TimeOfDay | undefined;
+  if (!mode) return;
+  viewer.setTimeOfDay(mode);
+  const preset = timeModes.find(([id]) => id === mode);
+  if (preset) sunSlider.value = String(preset[2]);
+  timeBox.querySelectorAll("button").forEach((b) => b.classList.toggle("active-time", b === btn));
+});
+sunSlider.addEventListener("input", () => {
+  viewer.setSunAngle(Number(sunSlider.value) / 100);
+  timeBox.querySelectorAll("button").forEach((b) => b.classList.remove("active-time"));
 });
 
 const views = ["3d", "econ", "plan", "bom"] as const;

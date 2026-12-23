@@ -1,28 +1,54 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import {
+  buildFurniture,
+  buildGreenhouseGlass,
+  buildHeroTech,
+  buildLandscape,
+  buildNightLights,
+  buildPoolAndSpa,
+  wx,
+  wz,
+  type ArchMats,
+} from "./archviz";
 import {
   DOOR_H,
-  EQUIPMENT,
-  GREENHOUSE,
   ROOF_PLATES,
   ROOMS,
   SLIDER_H,
   WALL_H,
   WALL_T,
   WALLS,
-  type Equipment,
   type Opening,
   type Room,
   type WallSeg,
 } from "./plan";
+import {
+  applyMaps,
+  concreteTexture,
+  drywallTexture,
+  epoxyTexture,
+  grassTexture,
+  gravelTexture,
+  paverTexture,
+  solarTexture,
+  stuccoTexture,
+  tileTexture,
+  woodTexture,
+} from "./textures";
 
 export type LayerId = "realistic" | "wireframe" | "plumbing" | "electrical" | "hvac" | "dimensions";
+export type TimeOfDay = "day" | "golden" | "night";
 
 export interface ViewerHandle {
   setLayer: (id: LayerId, on: boolean) => void;
   setCutaway: (on: boolean) => void;
   setPreset: (name: string) => void;
+  setTimeOfDay: (mode: TimeOfDay) => void;
+  setSunAngle: (value: number) => void;
   resize: () => void;
   dispose: () => void;
 }
@@ -30,16 +56,6 @@ export interface ViewerHandle {
 interface Inspectable {
   title: string;
   lines: string[];
-}
-
-const OX = 40;
-const OZ = 30;
-
-function wx(x: number): number {
-  return x - OX;
-}
-function wz(y: number): number {
-  return -(y - OZ);
 }
 
 export function createViewer(
@@ -64,6 +80,18 @@ export function createViewer(
   scene.background = new THREE.Color("#8ea0b0");
   scene.fog = new THREE.Fog("#8ea0b0", 140, 260);
 
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  const sky = new Sky();
+  sky.scale.setScalar(450);
+  scene.add(sky);
+  const skyUniforms = sky.material.uniforms;
+  skyUniforms.turbidity.value = 4;
+  skyUniforms.rayleigh.value = 1.6;
+  skyUniforms.mieCoefficient.value = 0.005;
+  skyUniforms.mieDirectionalG.value = 0.8;
+
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 500);
   camera.position.set(62, 78, 74);
 
@@ -76,31 +104,26 @@ export function createViewer(
   controls.maxDistance = 220;
   controls.screenSpacePanning = true;
 
-  scene.add(new THREE.HemisphereLight("#f4efe6", "#6d7c6a", 0.95));
-  const fill = new THREE.PointLight("#fff4e4", 18, 70, 1.6);
+  const hemi = new THREE.HemisphereLight("#f4efe6", "#6d7c6a", 0.7);
+  scene.add(hemi);
+  const fill = new THREE.PointLight("#fff4e4", 10, 70, 1.6);
   fill.position.set(0, 7, 4);
   scene.add(fill);
-  const patioFill = new THREE.PointLight("#eef6ff", 14, 55, 1.7);
+  const patioFill = new THREE.PointLight("#eef6ff", 8, 55, 1.7);
   patioFill.position.set(0, 7, -8);
   scene.add(patioFill);
-  const sun = new THREE.DirectionalLight("#fff6e8", 1.35);
+  const sun = new THREE.DirectionalLight("#fff6e8", 1.55);
   sun.position.set(40, 70, 30);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -80;
-  sun.shadow.camera.right = 80;
-  sun.shadow.camera.top = 80;
-  sun.shadow.camera.bottom = -80;
+  sun.shadow.camera.left = -52;
+  sun.shadow.camera.right = 52;
+  sun.shadow.camera.top = 52;
+  sun.shadow.camera.bottom = -52;
+  sun.shadow.camera.near = 8;
+  sun.shadow.camera.far = 180;
+  sun.shadow.bias = -0.00025;
   scene.add(sun);
-
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(160, 48),
-    new THREE.MeshStandardMaterial({ color: "#7f8f78", roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.08;
-  ground.receiveShadow = true;
-  scene.add(ground);
 
   const realistic = new THREE.Group();
   const architecture = new THREE.Group();
@@ -116,59 +139,115 @@ export function createViewer(
   const pickables: THREE.Object3D[] = [];
   const flowMarkers: { mesh: THREE.Mesh; curve: THREE.Curve<THREE.Vector3>; speed: number; t: number }[] = [];
 
+  const wood = woodTexture();
+  const tile = tileTexture();
+  const paver = paverTexture();
+  const epoxy = epoxyTexture();
+  const stucco = stuccoTexture();
+  const drywall = drywallTexture();
+  const solarMaps = solarTexture();
+
   const mats = {
-    wall: new THREE.MeshStandardMaterial({ color: "#efe8dc", roughness: 0.86 }),
-    wallExt: new THREE.MeshStandardMaterial({ color: "#e7dfd2", roughness: 0.9 }),
-    glass: new THREE.MeshStandardMaterial({
-      color: "#8ec9d8",
+    wall: applyMaps(new THREE.MeshStandardMaterial({ color: "#f3eee6", roughness: 0.88 }), drywall, 0.02),
+    wallExt: applyMaps(new THREE.MeshStandardMaterial({ color: "#e4d8c8", roughness: 0.92 }), stucco, 0.05),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: "#d7eef4",
       transparent: true,
-      opacity: 0.38,
-      roughness: 0.12,
-      metalness: 0.15,
+      opacity: 0.22,
+      roughness: 0.04,
+      metalness: 0,
+      transmission: 0.82,
+      thickness: 0.18,
+      ior: 1.45,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.2,
     }),
-    frost: new THREE.MeshStandardMaterial({
-      color: "#d5e2e4",
+    frost: new THREE.MeshPhysicalMaterial({
+      color: "#e4eef0",
       transparent: true,
-      opacity: 0.72,
-      roughness: 0.7,
-      metalness: 0.04,
+      opacity: 0.55,
+      roughness: 0.42,
+      metalness: 0,
+      transmission: 0.28,
+      thickness: 0.2,
+      clearcoat: 0.4,
     }),
     roof: new THREE.MeshStandardMaterial({ color: "#3a4148", roughness: 0.7 }),
-    solar: new THREE.MeshStandardMaterial({ color: "#2f6fbf", metalness: 0.25, roughness: 0.32 }),
-    solarFrame: new THREE.MeshStandardMaterial({ color: "#d5dde6", metalness: 0.4, roughness: 0.4 }),
-    oak: new THREE.MeshStandardMaterial({ color: "#c4a574", roughness: 0.7 }),
-    tile: new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.55 }),
-    concrete: new THREE.MeshStandardMaterial({ color: "#b7b3ab", roughness: 0.9 }),
-    paver: new THREE.MeshStandardMaterial({ color: "#cbbba6", roughness: 0.85 }),
-    water: new THREE.MeshPhysicalMaterial({
-      color: "#1f8aa0",
-      transparent: true,
-      opacity: 0.82,
-      roughness: 0.08,
-      metalness: 0.05,
-      transmission: 0.25,
-    }),
-    metal: new THREE.MeshStandardMaterial({ color: "#8d949c", metalness: 0.6, roughness: 0.35 }),
-    dark: new THREE.MeshStandardMaterial({ color: "#1c2128", roughness: 0.45 }),
-    frame: new THREE.MeshStandardMaterial({ color: "#2a3138", metalness: 0.35, roughness: 0.38 }),
-    door: new THREE.MeshStandardMaterial({ color: "#8d5a34", roughness: 0.62 }),
-    accent: new THREE.MeshStandardMaterial({ color: "#c4a574", roughness: 0.5 }),
+    solar: applyMaps(
+      new THREE.MeshPhysicalMaterial({ color: "#2a5ea8", metalness: 0.35, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
+      solarMaps,
+      0.03,
+    ),
+    solarFrame: new THREE.MeshStandardMaterial({ color: "#c5ced6", metalness: 0.7, roughness: 0.28 }),
+    oak: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.62 }), wood, 0.035),
+    tile: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.38 }), tile, 0.03),
+    concrete: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.42 }), epoxy, 0.025),
+    paver: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), paver, 0.05),
+    metal: new THREE.MeshStandardMaterial({ color: "#c5ced6", metalness: 0.82, roughness: 0.22 }),
+    dark: new THREE.MeshStandardMaterial({ color: "#1c2128", roughness: 0.4, metalness: 0.2 }),
+    frame: new THREE.MeshStandardMaterial({ color: "#2a3138", metalness: 0.78, roughness: 0.28 }),
+    door: applyMaps(new THREE.MeshStandardMaterial({ color: "#8d5a34", roughness: 0.55 }), wood, 0.02),
+    accent: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5 }), wood, 0.03),
     plant: new THREE.MeshStandardMaterial({ color: "#3f7a45", roughness: 0.8 }),
-    car: new THREE.MeshStandardMaterial({ color: "#e7edf2", metalness: 0.25, roughness: 0.4 }),
+    car: new THREE.MeshStandardMaterial({ color: "#e7edf2", metalness: 0.55, roughness: 0.28 }),
+    fabric: new THREE.MeshStandardMaterial({ color: "#8d7a68", roughness: 0.86 }),
+    linen: new THREE.MeshStandardMaterial({ color: "#efe6d8", roughness: 0.8 }),
+    steel: new THREE.MeshStandardMaterial({ color: "#d5dde4", metalness: 0.85, roughness: 0.2 }),
+    trim: new THREE.MeshStandardMaterial({ color: "#f7f3eb", roughness: 0.55 }),
+    glow: new THREE.MeshStandardMaterial({ color: "#fff1d2", emissive: "#ffcc88", emissiveIntensity: 0.15, roughness: 0.4 }),
+    led: new THREE.MeshStandardMaterial({ color: "#7dffb0", emissive: "#3dff88", emissiveIntensity: 0.8, roughness: 0.3 }),
+    poolLed: new THREE.MeshStandardMaterial({ color: "#7ee7ff", emissive: "#39d0ff", emissiveIntensity: 0.2, roughness: 0.3 }),
   };
 
+  const grass = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95 }), grassTexture(), 0.04);
+  const gravel = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), gravelTexture(), 0.06);
+  const driveway = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), concreteTexture(), 0.03);
+
+  buildLandscape(realistic, mats as ArchMats, grass, gravel, driveway);
   buildFloors(realistic, mats, pickables);
   buildWalls(architecture, mats, pickables);
   buildRoof(roofGroup, mats);
-  buildGreenhouse(realistic, mats, pickables);
-  buildPool(realistic, mats, pickables);
-  buildFurniture(realistic, mats);
-  buildEquipment(realistic, mats, pickables);
+  buildGreenhouseGlass(realistic, mats as ArchMats, pickables);
+  const waters = buildPoolAndSpa(realistic, mats as ArchMats, pickables);
+  buildFurniture(realistic, mats as ArchMats);
+  buildHeroTech(realistic, mats as ArchMats, pickables);
+  const nightLights = buildNightLights(realistic, mats as ArchMats);
   buildWireframe(wire);
   buildPlumbing(plumbing, flowMarkers);
   buildElectrical(electrical);
   buildHvac(hvac);
   buildDimensions(dimensions);
+
+  let timeMode: TimeOfDay = "day";
+  const applyTime = (mode: TimeOfDay, sunT?: number) => {
+    timeMode = mode;
+    const night = mode === "night";
+    const golden = mode === "golden";
+    const elev = sunT ?? (night ? -0.08 : golden ? 0.12 : 0.62);
+    const phi = THREE.MathUtils.degToRad(90 - elev * 78);
+    const theta = THREE.MathUtils.degToRad(golden ? 250 : night ? 300 : 160);
+    const sunPos = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+    skyUniforms.sunPosition.value.copy(sunPos);
+    sun.position.copy(sunPos).multiplyScalar(90);
+    sun.color.set(night ? "#9bb0d0" : golden ? "#ffb066" : "#fff6e8");
+    sun.intensity = night ? 0.12 : golden ? 1.15 : 1.55;
+    hemi.intensity = night ? 0.16 : golden ? 0.42 : 0.7;
+    hemi.color.set(night ? "#6d7ea0" : golden ? "#ffd2a1" : "#f4efe6");
+    fill.intensity = night ? 1.2 : 8;
+    patioFill.intensity = night ? 0.8 : 6;
+    renderer.toneMappingExposure = night ? 0.62 : golden ? 0.92 : 1.05;
+    scene.environmentIntensity = night ? 0.16 : golden ? 0.55 : 1;
+    const fogColor = night ? "#0c1420" : golden ? "#d7a06a" : "#8ea0b0";
+    scene.fog = new THREE.Fog(fogColor, night ? 90 : 140, night ? 220 : 280);
+    scene.background = new THREE.Color(fogColor);
+    sky.visible = layers.realistic;
+    const lightsOn = night || golden;
+    nightLights.visible = lightsOn && layers.realistic;
+    mats.glow.emissiveIntensity = lightsOn ? 1.6 : 0.12;
+    mats.poolLed.emissiveIntensity = lightsOn ? 2.2 : 0.15;
+    mats.led.emissiveIntensity = night ? 1.4 : 0.7;
+  };
 
   const layers: Record<LayerId, boolean> = {
     realistic: true,
@@ -207,6 +286,8 @@ export function createViewer(
     dimensions.visible = layers.dimensions;
     labelRoot.style.display = layers.dimensions ? "block" : "none";
     architecture.scale.y = 1;
+    sky.visible = layers.realistic;
+    applyTime(timeMode);
   }
   applyLayers();
 
@@ -259,8 +340,6 @@ export function createViewer(
 
   const clock = new THREE.Clock();
   let raf = 0;
-  const water = realistic.getObjectByName("pool-water");
-
   function frame(): void {
     raf = requestAnimationFrame(frame);
     const dt = clock.getDelta();
@@ -273,11 +352,10 @@ export function createViewer(
       controls.target.lerpVectors(camAnim.tFrom, camAnim.tTo, k);
       if (camAnim.t >= 1) camAnim = null;
     }
-    if (water) {
-      water.position.y = 0.34 + Math.sin(t * 1.4) * 0.025;
-      const mat = (water as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
-      mat.opacity = 0.78 + Math.sin(t * 1.7) * 0.05;
-    }
+    waters.pool.position.y = 0.28 + Math.sin(t * 1.4) * 0.02;
+    waters.spa.position.y = 1.45 + Math.sin(t * 1.8) * 0.015;
+    const poolMat = waters.pool.material as THREE.MeshPhysicalMaterial;
+    poolMat.opacity = 0.68 + Math.sin(t * 1.7) * 0.04;
     for (const marker of flowMarkers) {
       marker.t = (marker.t + dt * marker.speed) % 1;
       marker.mesh.position.copy(marker.curve.getPointAt(marker.t));
@@ -310,10 +388,19 @@ export function createViewer(
       applyLayers();
     },
     setPreset,
+    setTimeOfDay(mode) {
+      applyTime(mode);
+    },
+    setSunAngle(value) {
+      const t = Math.max(0, Math.min(1, value));
+      const mode: TimeOfDay = t < 0.18 ? "night" : t < 0.42 ? "golden" : "day";
+      applyTime(mode, t);
+    },
     resize,
     dispose() {
       cancelAnimationFrame(raf);
       controls.dispose();
+      pmrem.dispose();
       renderer.dispose();
     },
   };
@@ -373,6 +460,7 @@ function buildWalls(
   for (const seg of WALLS) {
     const len = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
     if (len < 0.05) continue;
+    if (isGreenhouseWall(seg)) continue;
     const low = isPatioWall(seg);
     const height = low ? 3.2 : WALL_H;
     const pieces = splitWall(seg, height);
@@ -385,6 +473,12 @@ function buildWalls(
       mesh.receiveShadow = true;
       mesh.userData.wall = true;
       group.add(mesh);
+      if (!low && piece.height > 2) {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(piece.length, 0.28, WALL_T + 0.04), mats.trim);
+        base.position.set(wx(piece.cx), 0.16, wz(piece.cy));
+        base.rotation.y = piece.rot;
+        group.add(base);
+      }
     }
     if (low) continue;
     for (const placed of placedOpenings(seg)) {
@@ -398,6 +492,10 @@ function buildWalls(
 
 function isPatioWall(seg: WallSeg): boolean {
   return seg.y1 === 50 && seg.y2 === 50 && seg.x1 >= 25 && seg.x2 <= 55;
+}
+
+function isGreenhouseWall(seg: WallSeg): boolean {
+  return Math.min(seg.y1, seg.y2) >= 50 && Math.max(seg.x1, seg.x2) <= 15;
 }
 
 interface WallPiece {
@@ -652,6 +750,12 @@ function buildRoof(group: THREE.Group, mats: Record<string, THREE.Material>): vo
     roof.castShadow = true;
     roof.receiveShadow = true;
     group.add(roof);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(plate.w + 0.9, 0.55, plate.d + 0.9), mats.frame);
+    fascia.position.set(wx(plate.x + plate.w / 2), WALL_H + 0.08, wz(plate.y + plate.d / 2));
+    group.add(fascia);
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(plate.w + 0.7, 0.7, 0.18), mats.wallExt);
+    parapet.position.set(wx(plate.x + plate.w / 2), WALL_H + 0.7, wz(plate.y - 0.2));
+    group.add(parapet);
 
     const cols = Math.floor((plate.w - 2) / 3.4);
     const rows = Math.floor((plate.d - 2) / 5.4);
@@ -672,136 +776,6 @@ function buildRoof(group: THREE.Group, mats: Record<string, THREE.Material>): vo
       }
     }
   }
-}
-
-function buildGreenhouse(group: THREE.Group, mats: Record<string, THREE.Material>, pickables: THREE.Object3D[]): void {
-  const g = GREENHOUSE;
-  const glass = mats.glass;
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(g.w, 0.08, g.d), glass);
-  roof.position.set(wx(g.x + g.w / 2), 8.2, wz(g.y + g.d / 2));
-  group.add(roof);
-  for (const [x, y] of [
-    [3.5, 54],
-    [3.5, 61],
-    [11, 54],
-    [11, 61],
-  ] as const) {
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 3.2), mats.plant);
-    bed.position.set(wx(x), 0.4, wz(y));
-    bed.userData.inspect = {
-      title: "Greenhouse planter",
-      lines: ["Hydronic bench heat", "Consumer on the compute loop"],
-    };
-    group.add(bed);
-    pickables.push(bed);
-  }
-}
-
-function buildPool(group: THREE.Group, mats: Record<string, THREE.Material>, pickables: THREE.Object3D[]): void {
-  const basin = new THREE.Mesh(
-    new THREE.BoxGeometry(20.8, 0.35, 14.8),
-    new THREE.MeshStandardMaterial({ color: "#e7eef0", roughness: 0.4 }),
-  );
-  basin.position.set(wx(40), 0.22, wz(39));
-  group.add(basin);
-  const water = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.18, 13.6), mats.water);
-  water.name = "pool-water";
-  water.position.set(wx(40), 0.34, wz(39));
-  water.userData.inspect = {
-    title: "Pool",
-    lines: ["20' × 14'", "Thermal role: consumer", "Heated by compute-loop plate exchanger"],
-  };
-  group.add(water);
-  pickables.push(water);
-}
-
-function buildFurniture(group: THREE.Group, mats: Record<string, THREE.Material>): void {
-  // Kitchen island, stools, L counter, dining
-  addBox(group, mats.accent, 12.5, 1.5, 40, 8, 3, 3.1);
-  for (const x of [10.2, 12.5, 14.8]) addBox(group, mats.dark, x, 0.75, 37.6, 1.1, 1.1, 1.5);
-  addBox(group, mats.wall, 1.4, 1.5, 36, 2.2, 12, 3);
-  addBox(group, mats.wall, 12, 1.5, 48.4, 20, 2.2, 3);
-  addBox(group, mats.oak, 12.5, 1.25, 28, 8, 3.4, 2.5);
-  for (const [x, y] of [
-    [9.2, 26.4],
-    [12.5, 26.4],
-    [15.8, 26.4],
-    [9.2, 29.6],
-    [12.5, 29.6],
-    [15.8, 29.6],
-    [7.6, 28],
-    [17.4, 28],
-  ] as const) {
-    addBox(group, mats.dark, x, 0.7, y, 1, 1, 1.4);
-  }
-
-  // Living
-  addBox(group, mats.accent, 40, 1.1, 8, 10, 3.2, 2.2);
-  addBox(group, mats.oak, 40, 0.7, 13, 4, 2, 1.4);
-
-  // Beds
-  addBox(group, mats.wall, 63.5, 0.9, 43, 6.5, 7, 1.8);
-  addBox(group, mats.wall, 70, 0.8, 30, 6, 5, 1.6);
-  addBox(group, mats.wall, 70, 0.8, 13.2, 6, 5, 1.6);
-  addBox(group, mats.wall, 63, 0.8, 4.2, 6, 4.5, 1.6);
-
-  // EV
-  addBox(group, mats.car, 16, 1.15, 8, 6.2, 14.5, 1.8);
-  addBox(group, mats.glass, 16, 2.35, 8.4, 5.2, 6.4, 1.3);
-}
-
-function buildEquipment(
-  group: THREE.Group,
-  mats: Record<string, THREE.Material>,
-  pickables: THREE.Object3D[],
-): void {
-  for (const eq of EQUIPMENT) {
-    const color =
-      eq.thermal === "producer" ? "#2c333c" : eq.id === "sauna" ? "#8a5a3a" : eq.id === "spa" ? "#3d8ea0" : "#5c6570";
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(eq.w, eq.h, eq.d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 }),
-    );
-    mesh.position.set(wx(eq.x + eq.w / 2), eq.h / 2, wz(eq.y + eq.d / 2));
-    mesh.castShadow = true;
-    mesh.userData.inspect = inspectEq(eq);
-    group.add(mesh);
-    pickables.push(mesh);
-  }
-  // Humanoid at the dock
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 1.5, 4, 8), mats.metal);
-  body.position.set(wx(6.3), 2.2, wz(3.3));
-  body.userData.inspect = inspectEq(EQUIPMENT.find((e) => e.id === "robot")!);
-  group.add(body);
-  pickables.push(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), mats.dark);
-  head.position.set(wx(6.3), 3.7, wz(3.3));
-  group.add(head);
-  void mats;
-}
-
-function inspectEq(eq: Equipment): Inspectable {
-  return {
-    title: eq.name,
-    lines: [`Thermal role: ${eq.thermal}`, eq.summary, ...eq.specs],
-  };
-}
-
-function addBox(
-  group: THREE.Group,
-  mat: THREE.Material,
-  x: number,
-  y: number,
-  planY: number,
-  w: number,
-  d: number,
-  h: number,
-): void {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(wx(x), y, wz(planY));
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
 }
 
 function buildWireframe(group: THREE.Group): void {
