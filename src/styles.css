@@ -130,6 +130,9 @@ button { cursor: pointer; }
 }
 .dim-label { background: rgba(28, 24, 18, 0.78); color: #f0e2c8; }
 
+.hint.walk-hint {
+  max-width: 280px;
+}
 .hint {
   position: absolute;
   left: 12px;

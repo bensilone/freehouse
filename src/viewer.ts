@@ -6,10 +6,12 @@ import { Sky } from "three/addons/objects/Sky.js";
 import {
   buildFurniture,
   buildGreenhouseGlass,
+  buildGreenhousePlants,
   buildHeroTech,
   buildLandscape,
   buildNightLights,
   buildPoolAndSpa,
+  buildWinterAccents,
   wx,
   wz,
   type ArchMats,
@@ -40,8 +42,9 @@ import {
   woodTexture,
 } from "./textures";
 
-export type LayerId = "realistic" | "wireframe" | "plumbing" | "electrical" | "hvac" | "dimensions";
+export type LayerId = "realistic" | "wireframe" | "plumbing" | "electrical" | "hvac" | "dimensions" | "landscape";
 export type TimeOfDay = "day" | "golden" | "night";
+export type Season = "spring" | "summer" | "fall" | "winter";
 
 export interface ViewerHandle {
   setLayer: (id: LayerId, on: boolean) => void;
@@ -49,6 +52,8 @@ export interface ViewerHandle {
   setPreset: (name: string) => void;
   setTimeOfDay: (mode: TimeOfDay) => void;
   setSunAngle: (value: number) => void;
+  setSeason: (season: Season) => void;
+  setWalkthrough: (on: boolean) => void;
   resize: () => void;
   dispose: () => void;
 }
@@ -126,6 +131,8 @@ export function createViewer(
   scene.add(sun);
 
   const realistic = new THREE.Group();
+  const landscape = new THREE.Group();
+  const winterFx = new THREE.Group();
   const architecture = new THREE.Group();
   const wire = new THREE.Group();
   const plumbing = new THREE.Group();
@@ -133,8 +140,17 @@ export function createViewer(
   const hvac = new THREE.Group();
   const dimensions = new THREE.Group();
   const roofGroup = new THREE.Group();
-  scene.add(realistic, wire, plumbing, electrical, hvac, dimensions);
+  scene.add(realistic, landscape, winterFx, wire, plumbing, electrical, hvac, dimensions);
   realistic.add(architecture, roofGroup);
+
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(48, 50, 0.7, 48),
+    new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.82 }),
+  );
+  plinth.position.set(0, -0.4, -2);
+  plinth.receiveShadow = true;
+  plinth.visible = false;
+  scene.add(plinth);
 
   const pickables: THREE.Object3D[] = [];
   const flowMarkers: { mesh: THREE.Mesh; curve: THREE.Curve<THREE.Vector3>; speed: number; t: number }[] = [];
@@ -204,7 +220,9 @@ export function createViewer(
   const gravel = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), gravelTexture(), 0.06);
   const driveway = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), concreteTexture(), 0.03);
 
-  buildLandscape(realistic, mats as ArchMats, grass, gravel, driveway);
+  buildLandscape(landscape, mats as ArchMats, grass, gravel, driveway);
+  buildGreenhousePlants(landscape, mats as ArchMats, pickables);
+  buildWinterAccents(winterFx);
   buildFloors(realistic, mats, pickables);
   buildWalls(architecture, mats, pickables);
   buildRoof(roofGroup, mats);
@@ -220,11 +238,26 @@ export function createViewer(
   buildDimensions(dimensions);
 
   let timeMode: TimeOfDay = "day";
+  let season: Season = "summer";
+  const seasonSun: Record<Season, number> = { spring: 0.52, summer: 0.78, fall: 0.34, winter: 0.22 };
+  const foliageColor: Record<Season, string> = {
+    spring: "#6fbf62",
+    summer: "#2f7a3a",
+    fall: "#c4782a",
+    winter: "#6d7a62",
+  };
+  const applySeasonLook = () => {
+    mats.plant.color.set(foliageColor[season]);
+    grass.color.set(season === "winter" ? "#dfe6ea" : season === "fall" ? "#cbb56a" : season === "spring" ? "#8fbf72" : "#ffffff");
+    winterFx.visible = season === "winter" && layers.landscape;
+    mats.poolLed.emissiveIntensity = season === "winter" || timeMode !== "day" ? 1.8 : 0.15;
+    mats.glow.emissiveIntensity = season === "winter" ? Math.max(mats.glow.emissiveIntensity, 0.7) : mats.glow.emissiveIntensity;
+  };
   const applyTime = (mode: TimeOfDay, sunT?: number) => {
     timeMode = mode;
     const night = mode === "night";
     const golden = mode === "golden";
-    const elev = sunT ?? (night ? -0.08 : golden ? 0.12 : 0.62);
+    const elev = sunT ?? (night ? -0.08 : golden ? 0.12 : seasonSun[season]);
     const phi = THREE.MathUtils.degToRad(90 - elev * 78);
     const theta = THREE.MathUtils.degToRad(golden ? 250 : night ? 300 : 160);
     const sunPos = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
@@ -244,9 +277,16 @@ export function createViewer(
     sky.visible = layers.realistic;
     const lightsOn = night || golden;
     nightLights.visible = lightsOn && layers.realistic;
-    mats.glow.emissiveIntensity = lightsOn ? 1.6 : 0.12;
-    mats.poolLed.emissiveIntensity = lightsOn ? 2.2 : 0.15;
+    mats.glow.emissiveIntensity = lightsOn || season === "winter" ? 1.4 : 0.12;
+    mats.poolLed.emissiveIntensity = lightsOn || season === "winter" ? 2.2 : 0.15;
     mats.led.emissiveIntensity = night ? 1.4 : 0.7;
+    if (season === "winter" && !night) {
+      skyUniforms.rayleigh.value = 2.4;
+      scene.fog = new THREE.Fog("#c5d2dc", 120, 250);
+    } else {
+      skyUniforms.rayleigh.value = 1.6;
+    }
+    applySeasonLook();
   };
 
   const layers: Record<LayerId, boolean> = {
@@ -256,6 +296,7 @@ export function createViewer(
     electrical: false,
     hvac: false,
     dimensions: true,
+    landscape: true,
   };
   let cutaway = false;
 
@@ -287,6 +328,8 @@ export function createViewer(
     labelRoot.style.display = layers.dimensions ? "block" : "none";
     architecture.scale.y = 1;
     sky.visible = layers.realistic;
+    landscape.visible = layers.landscape && (layers.realistic || layers.wireframe);
+    plinth.visible = !layers.landscape;
     applyTime(timeMode);
   }
   applyLayers();
@@ -340,12 +383,110 @@ export function createViewer(
 
   const clock = new THREE.Clock();
   let raf = 0;
+  let walking = false;
+  let walkYaw = Math.PI;
+  let walkPitch = 0;
+  let lookDrag = false;
+  let lookX = 0;
+  let lookY = 0;
+  const keys = new Set<string>();
+  const orbitPose = { pos: camera.position.clone(), target: controls.target.clone() };
+  const EYE = 5.5;
+
+  function applyWalkLook(): void {
+    const dir = new THREE.Vector3(
+      Math.sin(walkYaw) * Math.cos(walkPitch),
+      Math.sin(walkPitch),
+      Math.cos(walkYaw) * Math.cos(walkPitch),
+    );
+    camera.lookAt(camera.position.clone().add(dir));
+  }
+
+  function setWalkthrough(on: boolean): void {
+    if (on === walking) return;
+    walking = on;
+    camAnim = null;
+    if (on) {
+      orbitPose.pos.copy(camera.position);
+      orbitPose.target.copy(controls.target);
+      controls.enabled = false;
+      camera.position.set(wx(40), EYE, wz(5.5));
+      walkYaw = Math.PI;
+      walkPitch = -0.16;
+      applyWalkLook();
+      canvas.style.cursor = "grab";
+    } else {
+      controls.enabled = true;
+      camera.position.copy(orbitPose.pos);
+      controls.target.copy(orbitPose.target);
+      controls.update();
+      canvas.style.cursor = "";
+      keys.clear();
+    }
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && walking) {
+      setWalkthrough(false);
+      canvas.dispatchEvent(new CustomEvent("freehouse-walk", { detail: false }));
+      return;
+    }
+    if (!walking) return;
+    keys.add(e.key.toLowerCase());
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    keys.delete(e.key.toLowerCase());
+  };
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!walking) return;
+    lookDrag = true;
+    lookX = e.clientX;
+    lookY = e.clientY;
+    canvas.style.cursor = "grabbing";
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!walking || !lookDrag) return;
+    walkYaw -= (e.clientX - lookX) * 0.005;
+    walkPitch = Math.max(-1.1, Math.min(1.1, walkPitch - (e.clientY - lookY) * 0.004));
+    lookX = e.clientX;
+    lookY = e.clientY;
+    applyWalkLook();
+  });
+  const endLook = () => {
+    lookDrag = false;
+    if (walking) canvas.style.cursor = "grab";
+  };
+  canvas.addEventListener("pointerup", endLook);
+  canvas.addEventListener("pointerleave", endLook);
+
+  function stepWalk(dt: number): void {
+    const speed = 14;
+    const turn = 1.8;
+    if (keys.has("arrowleft")) walkYaw += turn * dt;
+    if (keys.has("arrowright")) walkYaw -= turn * dt;
+    const forward = new THREE.Vector3(Math.sin(walkYaw), 0, Math.cos(walkYaw));
+    const right = new THREE.Vector3(Math.cos(walkYaw), 0, -Math.sin(walkYaw));
+    if (keys.has("arrowup") || keys.has("w")) camera.position.addScaledVector(forward, speed * dt);
+    if (keys.has("arrowdown") || keys.has("s")) camera.position.addScaledVector(forward, -speed * dt);
+    if (keys.has("a")) camera.position.addScaledVector(right, -speed * dt);
+    if (keys.has("d")) camera.position.addScaledVector(right, speed * dt);
+    camera.position.x = Math.max(-46, Math.min(46, camera.position.x));
+    camera.position.z = Math.max(-40, Math.min(36, camera.position.z));
+    camera.position.y = EYE;
+    applyWalkLook();
+  }
+
   function frame(): void {
     raf = requestAnimationFrame(frame);
     const dt = clock.getDelta();
     const t = clock.elapsedTime;
-    controls.update();
-    if (camAnim) {
+    if (walking) stepWalk(dt);
+    else controls.update();
+    if (camAnim && !walking) {
       camAnim.t = Math.min(1, camAnim.t + dt * 1.6);
       const k = 1 - Math.pow(1 - camAnim.t, 3);
       camera.position.lerpVectors(camAnim.from, camAnim.to, k);
@@ -396,9 +537,16 @@ export function createViewer(
       const mode: TimeOfDay = t < 0.18 ? "night" : t < 0.42 ? "golden" : "day";
       applyTime(mode, t);
     },
+    setSeason(next) {
+      season = next;
+      applyTime(timeMode);
+    },
+    setWalkthrough,
     resize,
     dispose() {
       cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
       controls.dispose();
       pmrem.dispose();
       renderer.dispose();

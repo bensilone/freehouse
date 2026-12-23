@@ -16,7 +16,7 @@ import {
   type EconInputs,
 } from "./economics";
 import { downloadText, renderPlanSvg, type PlanOverlay } from "./plan2d";
-import { createViewer, type LayerId, type TimeOfDay, type ViewerHandle } from "./viewer";
+import { createViewer, type LayerId, type Season, type TimeOfDay, type ViewerHandle } from "./viewer";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Missing #app");
@@ -47,6 +47,12 @@ app.innerHTML = `
         <label class="toggle sun-slider">Sun angle
           <input type="range" id="sun-angle" min="0" max="100" value="72" />
         </label>
+        <h2>Season</h2>
+        <div class="stack" id="season-presets"></div>
+        <p class="note" id="season-note"></p>
+        <div class="stack">
+          <button id="walk-toggle">Walkthrough</button>
+        </div>
         <label class="toggle"><input type="checkbox" id="cutaway" /> Roof cutaway</label>
         <h2 style="margin-top:16px">Legend</h2>
         <div class="legend">
@@ -133,6 +139,7 @@ const layerState: Record<LayerId, boolean> = {
   electrical: false,
   hvac: false,
   dimensions: true,
+  landscape: true,
 };
 
 const layerBox = document.querySelector("#layer-toggles")!;
@@ -143,6 +150,7 @@ const layerNames: [LayerId, string][] = [
   ["electrical", "Electrical"],
   ["hvac", "HVAC & Thermal"],
   ["dimensions", "Dimensions & Labels"],
+  ["landscape", "Landscaping & Site"],
 ];
 for (const [id, name] of layerNames) {
   const label = document.createElement("label");
@@ -214,6 +222,52 @@ sunSlider.addEventListener("input", () => {
   viewer.setSunAngle(Number(sunSlider.value) / 100);
   timeBox.querySelectorAll("button").forEach((b) => b.classList.remove("active-time"));
 });
+
+const seasonBox = document.querySelector("#season-presets")!;
+const seasonNote = document.querySelector("#season-note")!;
+const seasons: [Season, string, string][] = [
+  ["spring", "Spring", "Mild sun. Balanced radiant floors with pool and greenhouse heat reuse."],
+  ["summer", "Summer", "High sun. Compute heat goes to DHW, pool/spa, and dryer; surplus rejects through the dry cooler."],
+  ["fall", "Fall", "Lower golden sun. Radiant slab and greenhouse heating reuse increase."],
+  ["winter", "Winter", "Low sun. Maximum waste-heat reuse across radiant floors, greenhouse, DHW, and the heated pool."],
+];
+function showSeason(season: Season): void {
+  const row = seasons.find(([id]) => id === season);
+  seasonNote.textContent = row?.[2] ?? "";
+  seasonBox.querySelectorAll("button").forEach((b) => b.classList.toggle("active-time", (b as HTMLButtonElement).dataset.season === season));
+}
+for (const [id, name] of seasons) {
+  const btn = document.createElement("button");
+  btn.textContent = name;
+  btn.dataset.season = id;
+  seasonBox.appendChild(btn);
+}
+seasonBox.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest("button");
+  const season = btn?.dataset.season as Season | undefined;
+  if (!season) return;
+  viewer.setSeason(season);
+  showSeason(season);
+});
+showSeason("summer");
+viewer.setSeason("summer");
+
+const walkBtn = document.querySelector<HTMLButtonElement>("#walk-toggle")!;
+const hint = document.querySelector(".hint")!;
+let walking = false;
+function setWalking(on: boolean): void {
+  walking = on;
+  viewer.setWalkthrough(on);
+  walkBtn.textContent = on ? "Exit Walkthrough" : "Walkthrough";
+  walkBtn.classList.toggle("active-time", on);
+  hint.textContent = on
+    ? "Arrow keys to walk · Drag to look · Esc to exit"
+    : "Drag to orbit · right-drag or two-finger pan · scroll to zoom · click a room or system";
+}
+walkBtn.addEventListener("click", () => setWalking(!walking));
+canvas.addEventListener("freehouse-walk", ((e: CustomEvent<boolean>) => {
+  setWalking(Boolean(e.detail));
+}) as EventListener);
 
 const views = ["3d", "econ", "plan", "bom"] as const;
 document.querySelector(".tabs")!.addEventListener("click", (e) => {
