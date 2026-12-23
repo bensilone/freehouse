@@ -17,6 +17,7 @@ import {
   wz,
   type ArchMats,
 } from "./archviz";
+import { LIGHTS, RADIANT_ZONES, RECEPTACLES, serpentine } from "./mep";
 import {
   DOOR_H,
   ROOF_PLATES,
@@ -211,6 +212,8 @@ export function createViewer(
     fabric: new THREE.MeshStandardMaterial({ color: "#cbb28f", roughness: 0.9, metalness: 0 }),
     linen: new THREE.MeshStandardMaterial({ color: "#e5dac7", roughness: 0.88, metalness: 0 }),
     steel: new THREE.MeshStandardMaterial({ color: "#8e949a", metalness: 0.72, roughness: 0.3 }),
+    cabinet: new THREE.MeshStandardMaterial({ color: "#f7f5f1", roughness: 0.84, metalness: 0 }),
+    counter: new THREE.MeshStandardMaterial({ color: "#3a3d42", roughness: 0.42, metalness: 0.08 }),
     trim: new THREE.MeshStandardMaterial({ color: "#f3f0ea", roughness: 0.86, metalness: 0 }),
     glow: new THREE.MeshStandardMaterial({ color: "#fff1d2", emissive: "#ffcc88", emissiveIntensity: 0.15, roughness: 0.4 }),
     led: new THREE.MeshStandardMaterial({ color: "#7dffb0", emissive: "#3dff88", emissiveIntensity: 0.8, roughness: 0.3 }),
@@ -227,7 +230,7 @@ export function createViewer(
   buildFloors(realistic, mats, pickables);
   buildWalls(architecture, mats, pickables);
   buildRoof(roofGroup, mats);
-  buildGreenhouseGlass(realistic, mats as ArchMats, pickables);
+  buildGreenhouseGlass(realistic, roofGroup, mats as ArchMats, pickables);
   buildScreenCage(realistic, screenRoof, mats as ArchMats);
   const waters = buildPoolAndSpa(realistic, mats as ArchMats, pickables);
   buildFurniture(realistic, mats as ArchMats);
@@ -326,8 +329,14 @@ export function createViewer(
       if (!(obj instanceof THREE.Mesh)) return;
       const mat = obj.material;
       if (Array.isArray(mat)) return;
+      if (mat instanceof THREE.MeshPhysicalMaterial) {
+        mat.transparent = true;
+        mat.opacity = mepOn ? 0.08 : 0.18;
+        mat.depthWrite = false;
+        return;
+      }
       mat.transparent = mepOn;
-      mat.opacity = mepOn ? 0.18 : 1;
+      mat.opacity = mepOn ? 0.12 : 1;
       mat.depthWrite = !mepOn;
     });
     wire.visible = layers.wireframe;
@@ -1017,12 +1026,18 @@ function pipe(
   points: [number, number, number][],
   color: string,
   markers: { mesh: THREE.Mesh; curve: THREE.Curve<THREE.Vector3>; speed: number; t: number }[],
+  radius = 0.22,
+  flow = true,
 ): void {
   const vecs = points.map(([x, y, zPlan]) => new THREE.Vector3(wx(x), y, wz(zPlan)));
-  const curve = new THREE.CatmullRomCurve3(vecs);
-  const geo = new THREE.TubeGeometry(curve, Math.max(12, points.length * 8), 0.22, 6, false);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.2 }));
+  const curve = new THREE.CatmullRomCurve3(vecs, false, "catmullrom", 0.02);
+  const geo = new THREE.TubeGeometry(curve, Math.max(8, points.length * 4), radius, 5, false);
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.12, emissive: color, emissiveIntensity: 0.18 }),
+  );
   group.add(mesh);
+  if (!flow) return;
   const marker = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 8, 8),
     new THREE.MeshStandardMaterial({ color: "#fff6e8", emissive: color, emissiveIntensity: 0.6 }),
@@ -1037,38 +1052,180 @@ function buildPlumbing(
 ): void {
   const hot = "#e07a3d";
   const cold = "#3db8c5";
+  const pex = "#e23b2f";
   // Rack to CDU to buffer
   pipe(group, [[5.4, 3.2, 17.2], [8.2, 3.2, 17], [11.4, 2.6, 16.8]], hot, markers);
   pipe(group, [[11.4, 1.6, 16.8], [8.2, 1.8, 17], [5.4, 1.8, 17.2]], cold, markers);
   // Buffer to DHW
   pipe(group, [[11.4, 2.4, 16.8], [1.6, 2.4, 17.2]], hot, markers);
-  // Radiant manifold then rooms
-  pipe(group, [[11.4, 1.2, 16.2], [20, 0.6, 16], [20, 0.6, 8], [40, 0.5, 10], [62, 0.5, 12], [70, 0.5, 40]], hot, markers);
-  pipe(group, [[70, 0.35, 40], [62, 0.35, 12], [40, 0.35, 10], [18, 0.4, 8], [11.4, 0.8, 16.2]], cold, markers);
+  // Zone manifold beside the buffer, then trunks to each radiant slab
+  pipe(group, [[11.4, 1.15, 16.2], [20, 0.7, 16], [20, 0.55, 8]], hot, markers);
+  pipe(group, [[20, 0.4, 8], [18, 0.35, 8], [11.4, 0.7, 16.2]], cold, markers);
+  const manifold = (x: number, y: number) => {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 0.55, 0.45),
+      new THREE.MeshStandardMaterial({ color: "#c45a32", roughness: 0.45, metalness: 0.2 }),
+    );
+    box.position.set(wx(x), 0.7, wz(y));
+    group.add(box);
+  };
+  manifold(20.2, 16.4);
+  manifold(56.6, 22);
+  manifold(7.2, 51.2);
+
+  for (const zone of RADIANT_ZONES) {
+    const loop = serpentine(zone, zone.id === "hall" ? 0.7 : 1.2);
+    if (loop.length < 2) continue;
+    const pts: [number, number, number][] = loop.map(([x, y]) => [x, 0.22, y]);
+    pipe(group, pts, pex, markers, 0.11, false);
+    const start = loop[0];
+    const feedY = zone.id === "greenhouse" ? 51.2 : zone.y < 20 ? 16 : 22;
+    const feedX = zone.id === "greenhouse" ? 7.2 : zone.x > 50 ? 56.6 : 20.2;
+    pipe(group, [[feedX, 0.55, feedY], [start[0], 0.28, start[1]]], hot, markers, 0.08, false);
+  }
+
   // Dryer
   pipe(group, [[20, 0.8, 16], [40, 0.8, 22], [60, 1.4, 22.5]], hot, markers);
   // Pool / spa / sauna
   pipe(group, [[20, 1.0, 18], [28, 0.8, 28], [40, 0.4, 32], [52, 1.2, 36], [52, 1.6, 43]], hot, markers);
-  // Greenhouse
-  pipe(group, [[11.4, 2.0, 18], [8, 1.2, 36], [7, 1.0, 56]], hot, markers);
+  // Greenhouse trunk
+  pipe(group, [[11.4, 2.0, 18], [8, 1.2, 36], [7.2, 0.8, 51.2]], hot, markers);
   // Dry cooler rejection
   pipe(group, [[8.2, 4.2, 17], [-3.4, 3.2, 11]], "#8aa0b8", markers);
 }
 
+function conduit(group: THREE.Group, pts: [number, number, number][], color: string, radius: number): void {
+  const vecs = pts.map(([x, h, y]) => new THREE.Vector3(wx(x), h, wz(y)));
+  const curve = new THREE.CatmullRomCurve3(vecs, false, "catmullrom", 0);
+  const mesh = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, Math.max(6, pts.length * 3), radius, 5, false),
+    new THREE.MeshBasicMaterial({ color }),
+  );
+  group.add(mesh);
+}
+
 function buildElectrical(group: THREE.Group): void {
-  const mat = new THREE.LineBasicMaterial({ color: "#e0c15a" });
-  const line = (pts: [number, number, number][]) => {
-    const v = pts.map(([x, h, y]) => new THREE.Vector3(wx(x), h, wz(y)));
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), mat));
+  const gold = "#e0a31a";
+  const amber = "#f0c14a";
+  const light = "#ffe14a";
+  const branch = "#ff9a2e";
+
+  // Rooftop PV strings into DC combiners, then down to the inverter / battery wall.
+  conduit(group, [[8, 10.7, 12], [8, 10.7, 28], [8, 10.7, 44]], gold, 0.11);
+  conduit(group, [[18, 10.7, 8], [18, 10.7, 24], [18, 10.7, 42]], gold, 0.11);
+  conduit(group, [[40, 10.7, 6], [40, 10.7, 18]], gold, 0.11);
+  conduit(group, [[62, 10.7, 10], [62, 10.7, 28], [62, 10.7, 44]], gold, 0.11);
+  conduit(group, [[74, 10.7, 8], [74, 10.7, 24], [74, 10.7, 42]], gold, 0.11);
+  conduit(group, [[8, 10.7, 12], [18, 10.7, 12], [18, 10.4, 6], [6.2, 8.4, 6], [5.0, 5.4, 7.2]], amber, 0.12);
+  conduit(group, [[40, 10.7, 6], [40, 10.4, 3.2], [6.2, 7.6, 3.2], [5.0, 5.2, 7.2]], amber, 0.12);
+  conduit(group, [[62, 10.7, 10], [74, 10.7, 10], [74, 10.4, 3.2], [6.2, 6.8, 3.2], [5.0, 5.0, 7.2]], amber, 0.12);
+  const combiner = (x: number, y: number) => {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 0.45, 0.35),
+      new THREE.MeshBasicMaterial({ color: gold }),
+    );
+    box.position.set(wx(x), 10.15, wz(y));
+    group.add(box);
   };
-  line([[12, 11.2, 12], [12, 11.2, 6], [5, 8, 6], [5, 4, 7]]);
-  line([[40, 11.2, 12], [40, 11.2, 4], [5, 6, 7]]);
-  line([[68, 11.2, 20], [68, 11.2, 4], [5, 5, 7]]);
-  line([[5, 4, 7], [5, 3, 11.5], [5.4, 4, 17]]);
-  line([[5, 3, 11.5], [22.6, 3, 4.5]]);
-  line([[5, 3, 11.5], [22.6, 3, 8.5]]);
-  line([[5, 3, 7], [6.3, 2, 3.3]]);
-  line([[5, 4, 11], [40, 8, 12], [66, 8, 30]]);
+  combiner(8, 12);
+  combiner(40, 6);
+  combiner(68, 10);
+
+  // Battery / inverters to 400A switchgear, then heavy feeders.
+  conduit(group, [[5.0, 4.2, 7.2], [5.1, 4.6, 11.6]], gold, 0.11);
+  conduit(group, [[5.1, 5.2, 11.6], [5.4, 5.6, 17.2]], gold, 0.12);
+  conduit(group, [[5.1, 4.4, 11.6], [8.2, 4.8, 16.8]], gold, 0.1);
+  conduit(group, [[5.1, 3.4, 11.6], [22.6, 3.6, 4.5]], gold, 0.09);
+  conduit(group, [[5.1, 3.2, 11.6], [22.6, 3.4, 8.5]], gold, 0.09);
+  conduit(group, [[5.1, 2.6, 11.6], [6.3, 2.2, 3.3]], gold, 0.08);
+
+  // Lighting circuits from the switchgear along the ceiling.
+  conduit(group, [[5.1, 9.35, 11.6], [12, 9.35, 11.6], [12, 9.35, 28], [12, 9.35, 40]], light, 0.07);
+  conduit(group, [[12, 9.35, 28], [12.5, 9.35, 28]], light, 0.06);
+  conduit(group, [[12, 9.35, 22], [7.5, 9.2, 22], [7.5, 8.6, 57.5]], light, 0.06);
+  conduit(group, [[12, 9.35, 12], [14, 9.35, 10]], light, 0.06);
+  conduit(group, [[12, 9.35, 16], [40, 9.35, 16], [40, 9.35, 8]], light, 0.07);
+  conduit(group, [[40, 9.35, 16], [32, 9.2, 27], [48, 9.2, 27]], light, 0.06);
+  conduit(group, [[40, 9.35, 16], [56.5, 9.35, 22], [64, 9.35, 42], [76, 9.35, 45.5]], light, 0.07);
+  conduit(group, [[56.5, 9.35, 22], [70, 9.35, 30], [70, 9.35, 13], [63, 9.35, 4]], light, 0.06);
+  conduit(group, [[70, 9.35, 22], [74, 9.35, 21.5]], light, 0.055);
+  conduit(group, [[63, 9.35, 4], [76, 9.35, 2.4]], light, 0.055);
+
+  for (const [x, y] of LIGHTS) {
+    const can = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.06, 8),
+      new THREE.MeshBasicMaterial({ color: light }),
+    );
+    can.position.set(wx(x), 9.45, wz(y));
+    group.add(can);
+  }
+
+  // Receptacle and appliance branch circuits around room perimeters.
+  const outletRun = (pts: [number, number][]) => {
+    conduit(
+      group,
+      pts.map(([x, y]) => [x, 1.15, y] as [number, number, number]),
+      branch,
+      0.065,
+    );
+  };
+  conduit(group, [[5.1, 2.2, 11.6], [2.2, 1.15, 22], [2.2, 1.15, 36.5], [2.2, 1.15, 48]], branch, 0.07);
+  outletRun([
+    [2.2, 48.2],
+    [16.5, 48.2],
+    [22.2, 48.2],
+  ]);
+  outletRun([
+    [12.5, 40],
+    [12.5, 28],
+  ]);
+  outletRun([
+    [26.4, 2.2],
+    [40, 2.2],
+    [53.6, 2.2],
+    [53.6, 12],
+    [53.6, 22],
+  ]);
+  outletRun([
+    [56.4, 36.4],
+    [56.4, 42],
+    [70.6, 42],
+    [70.6, 48.6],
+  ]);
+  outletRun([
+    [78.6, 42.2],
+    [78.6, 48.4],
+  ]);
+  outletRun([
+    [64.4, 26.2],
+    [78.6, 26.2],
+    [78.6, 33.6],
+  ]);
+  outletRun([
+    [64.4, 10.2],
+    [78.6, 10.2],
+    [78.6, 16.6],
+  ]);
+  outletRun([
+    [56.4, 1.2],
+    [70.6, 1.2],
+    [70.6, 7.6],
+  ]);
+  outletRun([
+    [73.2, 1.2],
+    [78.6, 1.2],
+    [78.6, 3.6],
+  ]);
+  conduit(group, [[5.1, 2.0, 11.6], [40, 1.15, 22], [60.2, 1.15, 22.6], [63.2, 1.15, 22.6]], branch, 0.07);
+
+  for (const [x, y] of RECEPTACLES) {
+    const outlet = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.28, 0.08),
+      new THREE.MeshBasicMaterial({ color: branch }),
+    );
+    outlet.position.set(wx(x), 1.2, wz(y));
+    group.add(outlet);
+  }
 }
 
 function buildHvac(group: THREE.Group): void {

@@ -58,7 +58,10 @@ app.innerHTML = `
         <div class="legend">
           <div><i class="swatch" style="background:#e07a3d"></i>Hot hydronic supply</div>
           <div><i class="swatch" style="background:#3db8c5"></i>Cool return</div>
-          <div><i class="swatch" style="background:#e0c15a"></i>Electrical</div>
+          <div><i class="swatch" style="background:#e23b2f"></i>Radiant PEX loops</div>
+          <div><i class="swatch" style="background:#e0a31a"></i>Solar / DC / heavy feeders</div>
+          <div><i class="swatch" style="background:#ffe14a"></i>Lighting circuits</div>
+          <div><i class="swatch" style="background:#ff9a2e"></i>Receptacle circuits</div>
           <div><i class="swatch" style="background:#8aa0b8"></i>HVAC / heat rejection</div>
         </div>
         <p class="note">Concept model. Dimensions follow the 80×50 plan plus the 15×15 greenhouse. Not construction documents.</p>

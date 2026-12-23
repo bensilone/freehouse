@@ -1,3 +1,4 @@
+import { BEDS, RADIANT_ZONES, serpentine } from "./mep";
 import { DOORS, EQUIPMENT, GREENHOUSE, ROOMS, SLIDERS, WALL_T, WALLS, type Opening, type WallSeg } from "./plan";
 
 export type PlanOverlay = "hydronics" | "electrical" | "hvac";
@@ -30,8 +31,13 @@ export function renderPlanSvg(overlays: Record<PlanOverlay, boolean>): string {
     .gap { stroke: #f7f3eb; stroke-width: ${WALL_T * SCALE + 1.2}; stroke-linecap: butt; fill: none; }
     .hydro { stroke: #d4652f; stroke-width: 1.6; fill: none; }
     .hydro-r { stroke: #1f8ea0; stroke-width: 1.4; fill: none; }
-    .elec { stroke: #b08920; stroke-width: 1.4; fill: none; stroke-dasharray: 4 3; }
+    .pex { stroke: #e23b2f; stroke-width: 1.15; fill: none; opacity: 0.95; }
+    .elec { stroke: #c49212; stroke-width: 2.3; fill: none; }
+    .elec-lt { stroke: #d4a400; stroke-width: 1.6; fill: none; }
+    .elec-br { stroke: #e06a00; stroke-width: 1.5; fill: none; }
     .hvac { stroke: #5d7388; stroke-width: 3; fill: none; opacity: 0.8; }
+    .bed { fill: #efe6d6; stroke: #6d6256; stroke-width: 1; }
+    .cab { fill: none; stroke: #8a8175; }
   </style>`);
 
   for (const room of ROOMS) {
@@ -45,9 +51,22 @@ export function renderPlanSvg(overlays: Record<PlanOverlay, boolean>): string {
 
   // Pool outline
   parts.push(`<rect x="${sx(30)}" y="${sy(46)}" width="${20 * SCALE}" height="${14 * SCALE}" fill="#8ec9d4" stroke="#1d232b" stroke-width="1.5"/>`);
-  // Kitchen island, dining table, and garage equipment footprints
-  parts.push(`<rect x="${sx(8.5)}" y="${sy(41.5)}" width="${8 * SCALE}" height="${3 * SCALE}" fill="none" stroke="#8a8175"/>`);
-  parts.push(`<rect x="${sx(8.5)}" y="${sy(29.7)}" width="${8 * SCALE}" height="${3.4 * SCALE}" fill="none" stroke="#8a8175"/>`);
+  // Kitchen island, dining table, perimeter bases clear of the greenhouse door, and beds
+  parts.push(`<rect class="cab" x="${sx(8.4)}" y="${sy(41.6)}" width="${8.2 * SCALE}" height="${3.2 * SCALE}"/>`);
+  parts.push(`<rect class="cab" x="${sx(8.5)}" y="${sy(29.7)}" width="${8 * SCALE}" height="${3.4 * SCALE}"/>`);
+  parts.push(`<rect class="cab" x="${sx(0.7)}" y="${sy(49.6)}" width="${3.6 * SCALE}" height="${2.15 * SCALE}"/>`);
+  parts.push(`<rect class="cab" x="${sx(9.6)}" y="${sy(49.6)}" width="${14.2 * SCALE}" height="${2.15 * SCALE}"/>`);
+  parts.push(`<rect class="cab" x="${sx(0.4)}" y="${sy(27.6)}" width="${2.15 * SCALE}" height="${5.2 * SCALE}"/>`);
+  parts.push(`<rect class="cab" x="${sx(0.4)}" y="${sy(39.3)}" width="${2.15 * SCALE}" height="${4.6 * SCALE}"/>`);
+  for (const bed of BEDS) {
+    parts.push(
+      `<rect class="bed" x="${sx(bed.x - bed.w / 2)}" y="${sy(bed.y + bed.d / 2)}" width="${bed.w * SCALE}" height="${bed.d * SCALE}"/>`,
+    );
+    const headY = bed.head === "south" ? bed.y - bed.d / 2 + 0.15 : bed.y + bed.d / 2 - 0.15;
+    parts.push(
+      `<rect x="${sx(bed.x - bed.w / 2)}" y="${sy(headY + 0.12)}" width="${bed.w * SCALE}" height="${0.28 * SCALE}" fill="#cbb28f" stroke="#6d6256" stroke-width="0.6"/>`,
+    );
+  }
 
   for (const door of DOORS) {
     const x = sx(door.x);
@@ -94,16 +113,45 @@ export function renderPlanSvg(overlays: Record<PlanOverlay, boolean>): string {
   }
 
   if (overlays.hydronics) {
-    parts.push(`<path class="hydro" d="M ${sx(5.4)} ${sy(17)} L ${sx(11.4)} ${sy(17)} L ${sx(20)} ${sy(16)} L ${sx(40)} ${sy(10)} L ${sx(68)} ${sy(28)}"/>`);
-    parts.push(`<path class="hydro-r" d="M ${sx(68)} ${sy(28)} L ${sx(40)} ${sy(12)} L ${sx(18)} ${sy(8)} L ${sx(11)} ${sy(16)}"/>`);
-    parts.push(`<path class="hydro" d="M ${sx(12)} ${sy(17)} L ${sx(8)} ${sy(40)} L ${sx(7)} ${sy(56)}"/>`);
-    parts.push(`<path class="hydro" d="M ${sx(20)} ${sy(18)} L ${sx(40)} ${sy(34)} L ${sx(52)} ${sy(38)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(5.4)} ${sy(17)} L ${sx(11.4)} ${sy(17)} L ${sx(20)} ${sy(16)}"/>`);
+    parts.push(`<path class="hydro-r" d="M ${sx(20)} ${sy(16)} L ${sx(11.4)} ${sy(16.4)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(11.4)} ${sy(17)} L ${sx(1.6)} ${sy(17.2)}"/>`);
     parts.push(`<path class="hydro" d="M ${sx(20)} ${sy(16)} L ${sx(60)} ${sy(22)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(20)} ${sy(18)} L ${sx(40)} ${sy(34)} L ${sx(52)} ${sy(38)}"/>`);
+    parts.push(`<path class="hydro" d="M ${sx(12)} ${sy(17)} L ${sx(8)} ${sy(40)} L ${sx(7.2)} ${sy(51.2)}"/>`);
+    for (const zone of RADIANT_ZONES) {
+      const loop = serpentine(zone, zone.id === "hall" ? 0.7 : 1.2);
+      if (loop.length < 2) continue;
+      const d = loop.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${sx(x)} ${sy(y)}`).join(" ");
+      parts.push(`<path class="pex" d="${d}"/>`);
+    }
   }
   if (overlays.electrical) {
-    parts.push(`<path class="elec" d="M ${sx(12)} ${sy(40)} L ${sx(5)} ${sy(8)} L ${sx(22)} ${sy(5)}"/>`);
-    parts.push(`<path class="elec" d="M ${sx(5)} ${sy(11)} L ${sx(40)} ${sy(12)} L ${sx(66)} ${sy(30)}"/>`);
-    parts.push(`<path class="elec" d="M ${sx(40)} ${sy(36)} L ${sx(8)} ${sy(8)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(8)} ${sy(12)} L ${sx(8)} ${sy(44)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(18)} ${sy(8)} L ${sx(18)} ${sy(42)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(40)} ${sy(6)} L ${sx(40)} ${sy(18)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(62)} ${sy(10)} L ${sx(62)} ${sy(44)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(74)} ${sy(8)} L ${sx(74)} ${sy(42)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(8)} ${sy(12)} L ${sx(18)} ${sy(12)} L ${sx(18)} ${sy(6)} L ${sx(5)} ${sy(7.2)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(40)} ${sy(6)} L ${sx(40)} ${sy(3.2)} L ${sx(5)} ${sy(7.2)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(62)} ${sy(10)} L ${sx(74)} ${sy(10)} L ${sx(74)} ${sy(3.2)} L ${sx(5)} ${sy(7.2)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(5)} ${sy(7.2)} L ${sx(5.1)} ${sy(11.6)} L ${sx(5.4)} ${sy(17.2)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(22.6)} ${sy(4.5)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(22.6)} ${sy(8.5)}"/>`);
+    parts.push(`<path class="elec" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(6.3)} ${sy(3.3)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(12)} ${sy(11.6)} L ${sx(12)} ${sy(40)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(12)} ${sy(22)} L ${sx(7.5)} ${sy(22)} L ${sx(7.5)} ${sy(57.5)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(12)} ${sy(16)} L ${sx(40)} ${sy(16)} L ${sx(40)} ${sy(8)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(40)} ${sy(16)} L ${sx(32)} ${sy(27)} L ${sx(48)} ${sy(27)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(40)} ${sy(16)} L ${sx(56.5)} ${sy(22)} L ${sx(64)} ${sy(42)} L ${sx(76)} ${sy(45.5)}"/>`);
+    parts.push(`<path class="elec-lt" d="M ${sx(56.5)} ${sy(22)} L ${sx(70)} ${sy(30)} L ${sx(70)} ${sy(13)} L ${sx(63)} ${sy(4)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(2.2)} ${sy(22)} L ${sx(2.2)} ${sy(48)} L ${sx(22.2)} ${sy(48.2)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(26.4)} ${sy(2.2)} L ${sx(53.6)} ${sy(2.2)} L ${sx(53.6)} ${sy(22)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(56.4)} ${sy(36.4)} L ${sx(56.4)} ${sy(42)} L ${sx(70.6)} ${sy(48.6)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(64.4)} ${sy(26.2)} L ${sx(78.6)} ${sy(33.6)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(64.4)} ${sy(10.2)} L ${sx(78.6)} ${sy(16.6)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(56.4)} ${sy(1.2)} L ${sx(70.6)} ${sy(7.6)}"/>`);
+    parts.push(`<path class="elec-br" d="M ${sx(5.1)} ${sy(11.6)} L ${sx(40)} ${sy(22)} L ${sx(63.2)} ${sy(22.6)}"/>`);
   }
   if (overlays.hvac) {
     parts.push(`<path class="hvac" d="M ${sx(4)} ${sy(24)} L ${sx(22)} ${sy(24)}"/>`);
