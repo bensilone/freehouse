@@ -368,10 +368,10 @@ export const WALLS: WallSeg[] = [
   { x1: 15, y1: 50, x2: 15, y2: 65, exterior: true },
 
   // Kitchen / garage / utility
-  { x1: 0, y1: 21, x2: 25, y2: 21, openings: [{ at: 12, width: 3.5, kind: "door", height: DOOR_H }] },
+  { x1: 0, y1: 21, x2: 25, y2: 21, openings: [{ at: 20.6, width: 3.5, kind: "door", height: DOOR_H }] },
   { x1: 3, y1: 0, x2: 3, y2: 21, openings: [{ at: 8, width: 3, kind: "door", height: DOOR_H }] },
-  { x1: 25, y1: 0, x2: 25, y2: 21, openings: [{ at: 8, width: 6, kind: "passage", height: 8 }] },
-  { x1: 25, y1: 21, x2: 25, y2: 25, openings: [{ at: 0.4, width: 3.2, kind: "door", height: DOOR_H }] },
+  { x1: 25, y1: 0, x2: 25, y2: 21 },
+  { x1: 25, y1: 21, x2: 25, y2: 25, openings: [{ at: 0.4, width: 3.2, kind: "passage", height: 8 }] },
   // Kitchen / Dining west wall of the patio
   { x1: 25, y1: 25, x2: 25, y2: 50, exterior: true, openings: [
     { at: 6.5, width: 12, kind: "slider", height: SLIDER_H },
@@ -380,8 +380,7 @@ export const WALLS: WallSeg[] = [
   // Living / patio sliders and living / bedroom wing
   { x1: 25, y1: 25, x2: 55, y2: 25, exterior: true, openings: [{ at: 5, width: 20, kind: "slider", height: SLIDER_H }] },
   { x1: 55, y1: 0, x2: 55, y2: 25, openings: [
-    { at: 11, width: 3.5, kind: "door", height: DOOR_H },
-    { at: 2, width: 3, kind: "door", height: DOOR_H },
+    { at: 18.2, width: 3.4, kind: "passage", height: 8 },
   ]},
 
   // Patio: north courtyard wall stays a low enclosure; east wall is full height
@@ -402,8 +401,8 @@ export const WALLS: WallSeg[] = [
   // Hall west is the living/wing wall already; hall east
   { x1: 58, y1: 9, x2: 58, y2: 35, openings: [
     { at: 1.2, width: 2.6, kind: "door", height: DOOR_H },
-    { at: 10.2, width: 2.6, kind: "door", height: DOOR_H },
-    { at: 17.2, width: 2.6, kind: "door", height: DOOR_H },
+    { at: 9, width: 3, kind: "passage", height: 8 },
+    { at: 22.6, width: 2.6, kind: "door", height: DOOR_H },
   ]},
   { x1: 58, y1: 25, x2: 80, y2: 25, openings: [{ at: 12, width: 2.5, kind: "door", height: DOOR_H }] },
   { x1: 58, y1: 18, x2: 80, y2: 18 },
@@ -423,22 +422,19 @@ export const WALLS: WallSeg[] = [
     { at: 5.6, width: 2.2, kind: "door", height: DOOR_H },
   ]},
   { x1: 72, y1: 5, x2: 80, y2: 5 },
-  { x1: 55, y1: 9, x2: 58, y2: 9 },
+  { x1: 55, y1: 9, x2: 58, y2: 9, openings: [{ at: 0.3, width: 2.4, kind: "door", height: DOOR_H }] },
 ];
 
 export const DOORS: DoorSwing[] = [
   { x: 36.25, y: 0.3, width: 3.5, angle: 0, swing: 1 },
-  { x: 12, y: 21, width: 3.5, angle: 0, swing: 1 },
+  { x: 20.6, y: 21, width: 3.5, angle: 0, swing: 1 },
   { x: 3, y: 8, width: 3, angle: 90, swing: 1 },
-  { x: 25, y: 21.4, width: 3.2, angle: 90, swing: -1 },
-  { x: 55, y: 11, width: 3.5, angle: 90, swing: 1 },
-  { x: 55, y: 2, width: 3, angle: 90, swing: 1 },
   { x: 56, y: 35, width: 3, angle: 0, swing: 1 },
   { x: 72, y: 36.5, width: 2.5, angle: 90, swing: 1 },
   { x: 72, y: 43, width: 2.5, angle: 90, swing: 1 },
   { x: 58, y: 10.2, width: 2.6, angle: 90, swing: 1 },
-  { x: 58, y: 19.2, width: 2.6, angle: 90, swing: 1 },
-  { x: 58, y: 26.2, width: 2.6, angle: 90, swing: 1 },
+  { x: 58, y: 31.6, width: 2.6, angle: 90, swing: 1 },
+  { x: 55.3, y: 9, width: 2.4, angle: 0, swing: 1 },
   { x: 61, y: 21, width: 2.5, angle: 0, swing: 1 },
   { x: 68, y: 20, width: 2.5, angle: 90, swing: 1 },
   { x: 63, y: 26.5, width: 2.4, angle: 90, swing: -1 },
