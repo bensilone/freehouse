@@ -83,6 +83,7 @@ export function contactShadow(group: THREE.Group, x: number, planY: number, w: n
 
 export function buildLandscape(group: THREE.Group, mats: ArchMats, grass: THREE.Material, gravel: THREE.Material, driveway: THREE.Material): void {
   const lawn = new THREE.Mesh(new THREE.CircleGeometry(150, 48), grass);
+  lawn.name = "lawn";
   lawn.rotation.x = -Math.PI / 2;
   lawn.position.y = -0.06;
   lawn.receiveShadow = true;
@@ -93,19 +94,49 @@ export function buildLandscape(group: THREE.Group, mats: ArchMats, grass: THREE.
   apron.receiveShadow = true;
   group.add(apron);
 
+  const walk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 10), mats.paver);
+  walk.position.set(wx(38), 0.02, wz(-4));
+  walk.receiveShadow = true;
+  group.add(walk);
+  const patioWalk = new THREE.Mesh(new THREE.BoxGeometry(26, 0.05, 3.2), mats.paver);
+  patioWalk.position.set(wx(40), 0.03, wz(28.2));
+  group.add(patioWalk);
+
   const border = new THREE.Mesh(new THREE.RingGeometry(52, 58, 48), gravel);
   border.rotation.x = -Math.PI / 2;
   border.position.set(0, -0.03, -2);
   border.receiveShadow = true;
   group.add(border);
 
-  const plantAt = (x: number, y: number, s = 1) => {
-    const trunk = cyl(group, mats.oak, x, 1.1 * s, y, 0.12 * s, 2.2 * s);
+  const hedge = (x: number, y: number, w: number, d: number) => {
+    const mesh = box(group, mats.plant, x, 1.3, y, w, d, 2.4);
+    mesh.userData.foliage = true;
+  };
+  hedge(-8, 25, 1.2, 46);
+  hedge(88, 25, 1.2, 46);
+  hedge(40, -10, 70, 1.2);
+  hedge(62, 54, 28, 1.1);
+
+  const plantAt = (x: number, y: number, s = 1, palm = false) => {
+    const trunk = cyl(group, mats.oak, x, (palm ? 2.4 : 1.1) * s, y, (palm ? 0.16 : 0.12) * s, (palm ? 4.6 : 2.2) * s);
     trunk.castShadow = true;
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3 * s, 10, 8), mats.plant);
-    crown.position.set(wx(x), 2.6 * s, wz(y));
-    crown.castShadow = true;
-    group.add(crown);
+    if (palm) {
+      for (let i = 0; i < 6; i++) {
+        const frond = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 8, 6), mats.plant);
+        const ang = (i / 6) * Math.PI * 2;
+        frond.position.set(wx(x) + Math.cos(ang) * 1.1 * s, 4.7 * s, wz(y) + Math.sin(ang) * 1.1 * s);
+        frond.scale.set(1.6, 0.28, 0.7);
+        frond.userData.foliage = true;
+        frond.castShadow = true;
+        group.add(frond);
+      }
+    } else {
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3 * s, 10, 8), mats.plant);
+      crown.position.set(wx(x), 2.6 * s, wz(y));
+      crown.castShadow = true;
+      crown.userData.foliage = true;
+      group.add(crown);
+    }
   };
   for (const [x, y, s] of [
     [-6, 8, 1.1],
@@ -122,6 +153,9 @@ export function buildLandscape(group: THREE.Group, mats: ArchMats, grass: THREE.
   ] as const) {
     plantAt(x, y, s);
   }
+  plantAt(-4, 16, 1.05, true);
+  plantAt(84, 20, 1.1, true);
+  plantAt(18, 58, 0.95, true);
 
   for (const [x, y] of [
     [28, 28],
@@ -132,7 +166,61 @@ export function buildLandscape(group: THREE.Group, mats: ArchMats, grass: THREE.
     box(group, mats.concrete, x, 0.35, y, 1.6, 1.6, 0.7);
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), mats.plant);
     bush.position.set(wx(x), 1.15, wz(y));
+    bush.userData.foliage = true;
     group.add(bush);
+  }
+}
+
+export function buildGreenhousePlants(group: THREE.Group, mats: ArchMats, pickables: THREE.Object3D[]): void {
+  for (const [x, y] of [
+    [3.5, 54],
+    [3.5, 61],
+    [11, 54],
+    [11, 61],
+  ] as const) {
+    const bed = box(group, mats.oak, x, 0.45, y, 4.2, 3.2, 0.9);
+    bed.userData.inspect = { title: "Greenhouse planter", lines: ["Hydronic bench heat", "Consumer on the compute loop"] };
+    pickables.push(bed);
+    for (let i = 0; i < 5; i++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), mats.plant);
+      leaf.position.set(wx(x - 1.4 + i * 0.7), 1.15, wz(y + ((i % 2) - 0.5) * 0.6));
+      leaf.userData.foliage = true;
+      group.add(leaf);
+    }
+  }
+}
+
+export function buildWinterAccents(group: THREE.Group): void {
+  const snow = new THREE.MeshStandardMaterial({ color: "#eef3f6", roughness: 0.85 });
+  const frost = new THREE.Mesh(
+    new THREE.CircleGeometry(58, 40),
+    new THREE.MeshStandardMaterial({ color: "#f4f7f8", transparent: true, opacity: 0.42, roughness: 0.9 }),
+  );
+  frost.rotation.x = -Math.PI / 2;
+  frost.position.y = -0.02;
+  group.add(frost);
+  for (const [x, y, w, d] of [
+    [12.5, -0.4, 26, 0.7],
+    [40, -0.4, 31, 0.7],
+    [67.5, -0.4, 26, 0.7],
+    [-0.4, 25, 0.7, 51],
+    [80.4, 25, 0.7, 51],
+  ] as const) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), snow);
+    cap.position.set(wx(x), 10.55, wz(y));
+    group.add(cap);
+  }
+  const steamMat = new THREE.MeshBasicMaterial({ color: "#f4fbff", transparent: true, opacity: 0.18, depthWrite: false });
+  for (const [x, y, h] of [
+    [40, 39, 1.6],
+    [52.3, 36.3, 2.2],
+    [7.5, 57.5, 3.4],
+  ] as const) {
+    const steam = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), steamMat);
+    steam.position.set(wx(x), h, wz(y));
+    steam.scale.set(1.4, 0.7, 1.4);
+    steam.name = "winter-steam";
+    group.add(steam);
   }
 }
 
@@ -157,25 +245,6 @@ export function buildGreenhouseGlass(group: THREE.Group, mats: ArchMats, pickabl
   }
   const roof = box(group, mats.glass, g.x + g.w / 2, 8.2, g.y + g.d / 2, g.w, g.d, 0.08, false);
   group.add(roof);
-
-  for (const [x, y] of [
-    [3.5, 54],
-    [3.5, 61],
-    [11, 54],
-    [11, 61],
-  ] as const) {
-    box(group, mats.oak, x, 0.45, y, 4.2, 3.2, 0.9);
-    for (let i = 0; i < 5; i++) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), mats.plant);
-      leaf.position.set(wx(x - 1.4 + i * 0.7), 1.15, wz(y + ((i % 2) - 0.5) * 0.6));
-      group.add(leaf);
-    }
-    const bed = group.children[group.children.length - 6];
-    if (bed) {
-      bed.userData.inspect = { title: "Greenhouse planter", lines: ["Hydronic bench heat", "Consumer on the compute loop"] };
-      pickables.push(bed);
-    }
-  }
 }
 
 export function buildPoolAndSpa(
