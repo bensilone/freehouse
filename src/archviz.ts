@@ -107,68 +107,67 @@ export function buildLandscape(group: THREE.Group, mats: ArchMats, grass: THREE.
   border.position.set(0, -0.03, -2);
   border.receiveShadow = true;
   group.add(border);
+}
 
-  const hedge = (x: number, y: number, w: number, d: number) => {
-    const mesh = box(group, mats.plant, x, 1.3, y, w, d, 2.4);
-    mesh.userData.foliage = true;
+export function buildScreenCage(structure: THREE.Group, roof: THREE.Group, mats: ArchMats): void {
+  const screen = new THREE.MeshPhysicalMaterial({
+    color: "#d5dde2",
+    transparent: true,
+    opacity: 0.16,
+    roughness: 0.55,
+    metalness: 0,
+    transmission: 0.55,
+    thickness: 0.04,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const post = (x: number, y: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 10, 0.16), mats.frame);
+    mesh.position.set(wx(x), 5, wz(y));
+    mesh.castShadow = true;
+    structure.add(mesh);
   };
-  hedge(-8, 25, 1.2, 46);
-  hedge(88, 25, 1.2, 46);
-  hedge(40, -10, 70, 1.2);
-  hedge(62, 54, 28, 1.1);
+  for (const x of [25, 32.5, 40, 47.5, 55]) post(x, 50);
+  post(25, 37.5);
+  post(55, 37.5);
 
-  const plantAt = (x: number, y: number, s = 1, palm = false) => {
-    const trunk = cyl(group, mats.oak, x, (palm ? 2.4 : 1.1) * s, y, (palm ? 0.16 : 0.12) * s, (palm ? 4.6 : 2.2) * s);
-    trunk.castShadow = true;
-    if (palm) {
-      for (let i = 0; i < 6; i++) {
-        const frond = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 8, 6), mats.plant);
-        const ang = (i / 6) * Math.PI * 2;
-        frond.position.set(wx(x) + Math.cos(ang) * 1.1 * s, 4.7 * s, wz(y) + Math.sin(ang) * 1.1 * s);
-        frond.scale.set(1.6, 0.28, 0.7);
-        frond.userData.foliage = true;
-        frond.castShadow = true;
-        group.add(frond);
-      }
-    } else {
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3 * s, 10, 8), mats.plant);
-      crown.position.set(wx(x), 2.6 * s, wz(y));
-      crown.castShadow = true;
-      crown.userData.foliage = true;
-      group.add(crown);
-    }
+  const header = (x: number, y: number, w: number, d: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), mats.frame);
+    mesh.position.set(wx(x), 10.05, wz(y));
+    structure.add(mesh);
   };
-  for (const [x, y, s] of [
-    [-6, 8, 1.1],
-    [-7, 22, 0.9],
-    [-6, 40, 1.2],
-    [8, 68, 0.8],
-    [22, 54, 1],
-    [48, 54, 1.15],
-    [86, 12, 1],
-    [87, 30, 1.2],
-    [86, 46, 0.95],
-    [20, -6, 0.85],
-    [62, -6, 1],
-  ] as const) {
-    plantAt(x, y, s);
-  }
-  plantAt(-4, 16, 1.05, true);
-  plantAt(84, 20, 1.1, true);
-  plantAt(18, 58, 0.95, true);
+  header(40, 50, 30.2, 0.16);
+  header(25, 37.5, 0.16, 25.2);
+  header(55, 37.5, 0.16, 25.2);
 
-  for (const [x, y] of [
-    [28, 28],
-    [52, 28],
-    [28, 47],
-    [52, 47],
-  ] as const) {
-    box(group, mats.concrete, x, 0.35, y, 1.6, 1.6, 0.7);
-    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), mats.plant);
-    bush.position.set(wx(x), 1.15, wz(y));
-    bush.userData.foliage = true;
-    group.add(bush);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 9.6), screen);
+  back.position.set(wx(40), 5, wz(50));
+  structure.add(back);
+
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 7.1, 0.1), mats.frame);
+  doorFrame.position.set(wx(40), 3.55, wz(49.92));
+  structure.add(doorFrame);
+  const doorScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 6.7), screen);
+  doorScreen.position.set(wx(40), 3.5, wz(49.86));
+  structure.add(doorScreen);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), mats.metal);
+  handle.position.set(wx(41.2), 3.4, wz(49.8));
+  structure.add(handle);
+
+  for (let i = 0; i <= 6; i++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(30.1, 0.1, 0.1), mats.frame);
+    rib.position.set(wx(40), 10.12, wz(25 + (25 / 6) * i));
+    roof.add(rib);
   }
+  for (let i = 0; i <= 6; i++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 25.1), mats.frame);
+    rib.position.set(wx(25 + (30 / 6) * i), 10.12, wz(37.5));
+    roof.add(rib);
+  }
+  const cageRoof = new THREE.Mesh(new THREE.PlaneGeometry(30, 25), screen);
+  cageRoof.rotation.x = -Math.PI / 2;
+  cageRoof.position.set(wx(40), 10.08, wz(37.5));
+  roof.add(cageRoof);
 }
 
 export function buildGreenhousePlants(group: THREE.Group, mats: ArchMats, pickables: THREE.Object3D[]): void {

@@ -383,8 +383,7 @@ export const WALLS: WallSeg[] = [
     { at: 18.2, width: 3.4, kind: "passage", height: 8 },
   ]},
 
-  // Patio: north courtyard wall stays a low enclosure; east wall is full height
-  { x1: 25, y1: 50, x2: 55, y2: 50, exterior: true },
+  // Patio north edge is the screened lanai, not a pony wall.
   { x1: 55, y1: 25, x2: 55, y2: 50, exterior: true, openings: [
     { at: 2.6, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
     { at: 12.5, width: 10, kind: "slider", height: SLIDER_H },
