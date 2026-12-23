@@ -28,6 +28,8 @@ export interface Opening {
   kind: "door" | "slider" | "garage" | "window" | "passage";
   height?: number;
   sill?: number;
+  /** Bathroom glass sits higher and reads as frosted. */
+  frosted?: boolean;
 }
 
 export interface WallSeg {
@@ -73,7 +75,7 @@ export const ROOMS: Room[] = [
     thermal: "consumer",
     finish: "Sealed concrete / large-format tile",
     summary: "Open kitchen with island and dining. The sketch label “garage” between the island and table is treated as a typo; this room is Kitchen / Dining.",
-    specs: ["25' × 29'", "Island with 3 stools", "8-seat dining table", "Radiant floor", "Opens to greenhouse, living, and garage"],
+    specs: ["25' × 29'", "Island with 3 stools", "8-seat dining table", "Radiant floor", "Patio sliders, greenhouse door, living, and garage"],
   },
   {
     id: "utility",
@@ -112,7 +114,7 @@ export const ROOMS: Room[] = [
     thermal: "consumer",
     finish: "Thermal pavers",
     summary: "Open patio around the pool, with a spa and sauna deck served by the compute hydronic loop.",
-    specs: ["30' × 25'", "Pool 20' × 14'", "Spa + sauna", "Direct access from Living"],
+    specs: ["30' × 25'", "Pool 20' × 14'", "Spa + sauna", "Sliding glass doors from Living, Kitchen / Dining, and Primary Bedroom"],
   },
   {
     id: "pool",
@@ -138,7 +140,7 @@ export const ROOMS: Room[] = [
     thermal: "consumer",
     finish: "White oak",
     summary: "Main living room opening to the patio and pool through barrier-free glass sliders.",
-    specs: ["30' × 25'", "Radiant floor", "Glass sliders to patio", "Flat threshold for household robot"],
+    specs: ["30' × 25'", "Radiant floor", "Multi-panel glass sliders to patio", "Flat threshold for household robot"],
   },
   {
     id: "primary",
@@ -150,8 +152,8 @@ export const ROOMS: Room[] = [
     kind: "sleep",
     thermal: "consumer",
     finish: "White oak",
-    summary: "Primary suite at the north-east corner, with radiant floor and a door to the bedroom hall.",
-    specs: ["17' × 15'", "Radiant floor", "ERV supply"],
+    summary: "Primary suite at the north-east corner, with radiant floor, a hall door, and sliding glass doors to the patio.",
+    specs: ["17' × 15'", "Radiant floor", "Patio sliding glass doors", "ERV supply"],
   },
   {
     id: "primaryBath",
@@ -324,93 +326,108 @@ export const ROOMS: Room[] = [
   },
 ];
 
+/** Standard residential door leaf height on the 10 ft walls. */
+export const DOOR_H = 7;
+/** Patio sliders run from the finished floor to an 8 ft header. */
+export const SLIDER_H = 8;
+export const WINDOW_SILL = 3;
+export const WINDOW_H = 4.75;
+export const BATH_SILL = 5;
+export const BATH_WINDOW_H = 2.5;
+
 export const WALLS: WallSeg[] = [
   // Exterior south
   { x1: 0, y1: 0, x2: 80, y2: 0, exterior: true, openings: [
     { at: 6, width: 14, kind: "garage", height: 8 },
-    { at: 36, width: 4, kind: "door", height: 8 },
-    { at: 60, width: 5, kind: "window", height: 4, sill: 3 },
+    { at: 36.25, width: 3.5, kind: "door", height: DOOR_H },
+    { at: 60, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
   ]},
   // Exterior east
   { x1: 80, y1: 0, x2: 80, y2: 50, exterior: true, openings: [
-    { at: 2, width: 3, kind: "window", height: 3, sill: 4 },
-    { at: 12, width: 5, kind: "window", height: 4, sill: 3 },
-    { at: 28, width: 5, kind: "window", height: 4, sill: 3 },
-    { at: 42, width: 4, kind: "window", height: 3, sill: 4 },
+    { at: 1.4, width: 2.6, kind: "window", height: BATH_WINDOW_H, sill: BATH_SILL, frosted: true },
+    { at: 12, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
+    { at: 28, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
+    { at: 43.2, width: 2.8, kind: "window", height: BATH_WINDOW_H, sill: BATH_SILL, frosted: true },
   ]},
   // Exterior north of enclosed house, excluding patio
   { x1: 0, y1: 50, x2: 25, y2: 50, exterior: true, openings: [
-    { at: 4, width: 6, kind: "slider", height: 8 },
+    { at: 5.4, width: 3.2, kind: "door", height: DOOR_H },
   ]},
   { x1: 55, y1: 50, x2: 80, y2: 50, exterior: true, openings: [
-    { at: 4, width: 6, kind: "window", height: 4, sill: 3 },
-    { at: 18, width: 3, kind: "window", height: 3, sill: 4 },
+    { at: 4, width: 6, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
+    { at: 18.2, width: 2.8, kind: "window", height: BATH_WINDOW_H, sill: BATH_SILL, frosted: true },
   ]},
   // Exterior west
   { x1: 0, y1: 0, x2: 0, y2: 50, exterior: true, openings: [
-    { at: 28, width: 6, kind: "window", height: 4, sill: 3 },
-    { at: 40, width: 5, kind: "window", height: 4, sill: 3 },
+    { at: 28, width: 6, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
+    { at: 40, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
   ]},
   // Greenhouse
   { x1: 0, y1: 50, x2: 0, y2: 65, exterior: true },
   { x1: 0, y1: 65, x2: 15, y2: 65, exterior: true },
   { x1: 15, y1: 50, x2: 15, y2: 65, exterior: true },
 
-  // Kitchen / garage
-  { x1: 0, y1: 21, x2: 25, y2: 21, openings: [{ at: 12, width: 3.5, kind: "door" }] },
-  { x1: 3, y1: 0, x2: 3, y2: 21, openings: [{ at: 8, width: 3, kind: "door" }] },
+  // Kitchen / garage / utility
+  { x1: 0, y1: 21, x2: 25, y2: 21, openings: [{ at: 12, width: 3.5, kind: "door", height: DOOR_H }] },
+  { x1: 3, y1: 0, x2: 3, y2: 21, openings: [{ at: 8, width: 3, kind: "door", height: DOOR_H }] },
   { x1: 25, y1: 0, x2: 25, y2: 21, openings: [{ at: 8, width: 6, kind: "passage", height: 8 }] },
-  { x1: 25, y1: 21, x2: 25, y2: 25, openings: [{ at: 0.4, width: 3.2, kind: "door" }] },
+  { x1: 25, y1: 21, x2: 25, y2: 25, openings: [{ at: 0.4, width: 3.2, kind: "door", height: DOOR_H }] },
+  // Kitchen / Dining west wall of the patio
+  { x1: 25, y1: 25, x2: 25, y2: 50, exterior: true, openings: [
+    { at: 6.5, width: 12, kind: "slider", height: SLIDER_H },
+  ]},
 
   // Living / patio sliders and living / bedroom wing
-  { x1: 25, y1: 25, x2: 55, y2: 25, exterior: true, openings: [{ at: 5, width: 20, kind: "slider", height: 8 }] },
+  { x1: 25, y1: 25, x2: 55, y2: 25, exterior: true, openings: [{ at: 5, width: 20, kind: "slider", height: SLIDER_H }] },
   { x1: 55, y1: 0, x2: 55, y2: 25, openings: [
-    { at: 11, width: 3.5, kind: "door" },
-    { at: 2, width: 3, kind: "door" },
+    { at: 11, width: 3.5, kind: "door", height: DOOR_H },
+    { at: 2, width: 3, kind: "door", height: DOOR_H },
   ]},
-  { x1: 25, y1: 0, x2: 25, y2: 0 },
 
-  // Patio low walls
+  // Patio: north courtyard wall stays a low enclosure; east wall is full height
   { x1: 25, y1: 50, x2: 55, y2: 50, exterior: true },
-  { x1: 55, y1: 25, x2: 55, y2: 50, exterior: true, openings: [{ at: 8, width: 4, kind: "passage", height: 8 }] },
+  { x1: 55, y1: 25, x2: 55, y2: 50, exterior: true, openings: [
+    { at: 2.6, width: 5, kind: "window", height: WINDOW_H, sill: WINDOW_SILL },
+    { at: 12.5, width: 10, kind: "slider", height: SLIDER_H },
+  ]},
 
   // Primary suite
-  { x1: 55, y1: 35, x2: 80, y2: 35, openings: [{ at: 1, width: 3, kind: "door" }] },
+  { x1: 55, y1: 35, x2: 80, y2: 35, openings: [{ at: 1, width: 3, kind: "door", height: DOOR_H }] },
   { x1: 72, y1: 35, x2: 72, y2: 50, openings: [
-    { at: 1.5, width: 2.5, kind: "door" },
-    { at: 8, width: 2.5, kind: "door" },
+    { at: 1.5, width: 2.5, kind: "door", height: DOOR_H },
+    { at: 8, width: 2.5, kind: "door", height: DOOR_H },
   ]},
   { x1: 72, y1: 41, x2: 80, y2: 41 },
 
   // Hall west is the living/wing wall already; hall east
   { x1: 58, y1: 9, x2: 58, y2: 35, openings: [
-    { at: 1.2, width: 2.6, kind: "door" },
-    { at: 10.2, width: 2.6, kind: "door" },
-    { at: 17.2, width: 2.6, kind: "door" },
+    { at: 1.2, width: 2.6, kind: "door", height: DOOR_H },
+    { at: 10.2, width: 2.6, kind: "door", height: DOOR_H },
+    { at: 17.2, width: 2.6, kind: "door", height: DOOR_H },
   ]},
-  { x1: 58, y1: 25, x2: 80, y2: 25, openings: [{ at: 12, width: 2.5, kind: "door" }] },
+  { x1: 58, y1: 25, x2: 80, y2: 25, openings: [{ at: 12, width: 2.5, kind: "door", height: DOOR_H }] },
   { x1: 58, y1: 18, x2: 80, y2: 18 },
-  { x1: 68, y1: 18, x2: 68, y2: 25, openings: [{ at: 2, width: 2.5, kind: "door" }] },
-  { x1: 58, y1: 21, x2: 68, y2: 21, openings: [{ at: 3, width: 2.5, kind: "door" }] },
-  { x1: 58, y1: 9, x2: 80, y2: 9, openings: [{ at: 8, width: 3, kind: "door" }] },
+  { x1: 68, y1: 18, x2: 68, y2: 25, openings: [{ at: 2, width: 2.5, kind: "door", height: DOOR_H }] },
+  { x1: 58, y1: 21, x2: 68, y2: 21, openings: [{ at: 3, width: 2.5, kind: "door", height: DOOR_H }] },
+  { x1: 58, y1: 9, x2: 80, y2: 9, openings: [{ at: 8, width: 3, kind: "door", height: DOOR_H }] },
 
   // Closet 1 and 2
-  { x1: 63, y1: 25, x2: 63, y2: 31, openings: [{ at: 1.5, width: 2.4, kind: "door" }] },
+  { x1: 63, y1: 25, x2: 63, y2: 31, openings: [{ at: 1.5, width: 2.4, kind: "door", height: DOOR_H }] },
   { x1: 58, y1: 31, x2: 63, y2: 31 },
-  { x1: 63, y1: 12, x2: 63, y2: 18, openings: [{ at: 1.5, width: 2.4, kind: "door" }] },
+  { x1: 63, y1: 12, x2: 63, y2: 18, openings: [{ at: 1.5, width: 2.4, kind: "door", height: DOOR_H }] },
   { x1: 58, y1: 12, x2: 63, y2: 12 },
 
   // Bedroom 3 suite
   { x1: 72, y1: 0, x2: 72, y2: 9, openings: [
-    { at: 1, width: 2.4, kind: "door" },
-    { at: 5.6, width: 2.2, kind: "door" },
+    { at: 1, width: 2.4, kind: "door", height: DOOR_H },
+    { at: 5.6, width: 2.2, kind: "door", height: DOOR_H },
   ]},
   { x1: 72, y1: 5, x2: 80, y2: 5 },
   { x1: 55, y1: 9, x2: 58, y2: 9 },
 ];
 
 export const DOORS: DoorSwing[] = [
-  { x: 36, y: 0.3, width: 4, angle: 0, swing: 1 },
+  { x: 36.25, y: 0.3, width: 3.5, angle: 0, swing: 1 },
   { x: 12, y: 21, width: 3.5, angle: 0, swing: 1 },
   { x: 3, y: 8, width: 3, angle: 90, swing: 1 },
   { x: 25, y: 21.4, width: 3.2, angle: 90, swing: -1 },
@@ -428,8 +445,31 @@ export const DOORS: DoorSwing[] = [
   { x: 63, y: 13.5, width: 2.4, angle: 90, swing: -1 },
   { x: 72, y: 1, width: 2.4, angle: 90, swing: 1 },
   { x: 72, y: 5.6, width: 2.2, angle: 90, swing: 1 },
-  { x: 4, y: 50, width: 6, angle: 0, swing: 1 },
+  { x: 5.4, y: 50, width: 3.2, angle: 0, swing: 1 },
 ];
+
+export interface SliderRun {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Patio sliding-glass openings, derived from wall data for the 2D plan. */
+export const SLIDERS: SliderRun[] = WALLS.flatMap((wall) => {
+  const dx = wall.x2 - wall.x1;
+  const dy = wall.y2 - wall.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  return (wall.openings ?? [])
+    .filter((op) => op.kind === "slider")
+    .map((op) => ({
+      x1: wall.x1 + (dx / len) * op.at,
+      y1: wall.y1 + (dy / len) * op.at,
+      x2: wall.x1 + (dx / len) * (op.at + op.width),
+      y2: wall.y1 + (dy / len) * (op.at + op.width),
+    }));
+});
+
 
 export interface Equipment {
   id: string;
