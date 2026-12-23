@@ -257,16 +257,16 @@ export function buildPoolAndSpa(
   box(group, tile, 40, -0.55, 39, 20.8, 14.8, 1.3);
   box(group, tile, 40, -0.15, 33.2, 20.2, 1.4, 0.35);
   const waterMat = new THREE.MeshPhysicalMaterial({
-    color: "#1c8aa3",
+    color: "#b7d8de",
     transparent: true,
-    opacity: 0.72,
-    roughness: 0.06,
+    opacity: 0.55,
+    roughness: 0.12,
     metalness: 0.02,
-    transmission: 0.35,
-    thickness: 0.6,
-    clearcoat: 1,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.3,
+    transmission: 0.42,
+    thickness: 0.45,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 0.8,
   });
   const pool = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.16, 13.6), waterMat);
   pool.name = "pool-water";
@@ -394,7 +394,7 @@ export function buildHeroTech(
 ): void {
   // Detailed EV
   const body = box(group, mats.steel, 16, 1.05, 8, 6.1, 14.2, 1.35);
-  body.material = new THREE.MeshStandardMaterial({ color: "#dfe6ec", metalness: 0.55, roughness: 0.28 });
+  body.material = new THREE.MeshStandardMaterial({ color: "#3a3f45", metalness: 0.48, roughness: 0.36 });
   box(group, mats.glass, 16, 2.15, 8.2, 5.3, 6.6, 1.15, false);
   box(group, mats.dark, 16, 1.55, 14.6, 5.6, 0.3, 0.35);
   for (const [x, y] of [
@@ -440,7 +440,7 @@ export function buildHeroTech(
 
   for (const eq of EQUIPMENT) {
     if (["b300", "cdu", "buffer", "robot", "spa"].includes(eq.id)) continue;
-    const color = eq.id === "sauna" ? "#8a5a3a" : "#5c6570";
+    const color = eq.id === "sauna" ? "#cbb28f" : "#3a3f45";
     const mesh = box(group, new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 }), eq.x + eq.w / 2, eq.h / 2, eq.y + eq.d / 2, eq.w, eq.d, eq.h);
     mesh.userData.inspect = inspectEq(eq);
     pickables.push(mesh);

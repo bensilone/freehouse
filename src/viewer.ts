@@ -33,7 +33,6 @@ import {
   concreteTexture,
   drywallTexture,
   epoxyTexture,
-  grassTexture,
   gravelTexture,
   paverTexture,
   solarTexture,
@@ -145,7 +144,7 @@ export function createViewer(
 
   const plinth = new THREE.Mesh(
     new THREE.CylinderGeometry(48, 50, 0.7, 48),
-    new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: "#e4dfd6", roughness: 0.9 }),
   );
   plinth.position.set(0, -0.4, -2);
   plinth.receiveShadow = true;
@@ -164,61 +163,61 @@ export function createViewer(
   const solarMaps = solarTexture();
 
   const mats = {
-    wall: applyMaps(new THREE.MeshStandardMaterial({ color: "#f3eee6", roughness: 0.88 }), drywall, 0.02),
-    wallExt: applyMaps(new THREE.MeshStandardMaterial({ color: "#e4d8c8", roughness: 0.92 }), stucco, 0.05),
+    wall: applyMaps(new THREE.MeshStandardMaterial({ color: "#f3f0ea", roughness: 0.9, metalness: 0 }), drywall, 0.012),
+    wallExt: applyMaps(new THREE.MeshStandardMaterial({ color: "#e8e3da", roughness: 0.92, metalness: 0 }), stucco, 0.018),
     glass: new THREE.MeshPhysicalMaterial({
-      color: "#d7eef4",
+      color: "#e7f2f4",
       transparent: true,
-      opacity: 0.22,
-      roughness: 0.04,
+      opacity: 0.18,
+      roughness: 0.06,
       metalness: 0,
-      transmission: 0.82,
-      thickness: 0.18,
-      ior: 1.45,
-      clearcoat: 1,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.2,
+      transmission: 0.78,
+      thickness: 0.12,
+      ior: 1.42,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 0.7,
     }),
     frost: new THREE.MeshPhysicalMaterial({
-      color: "#e4eef0",
+      color: "#eef3f2",
       transparent: true,
-      opacity: 0.55,
-      roughness: 0.42,
+      opacity: 0.48,
+      roughness: 0.46,
       metalness: 0,
-      transmission: 0.28,
-      thickness: 0.2,
-      clearcoat: 0.4,
+      transmission: 0.22,
+      thickness: 0.16,
+      clearcoat: 0.25,
     }),
-    roof: new THREE.MeshStandardMaterial({ color: "#3a4148", roughness: 0.7 }),
+    roof: new THREE.MeshStandardMaterial({ color: "#d9d3c8", roughness: 0.88 }),
     solar: applyMaps(
-      new THREE.MeshPhysicalMaterial({ color: "#2a5ea8", metalness: 0.35, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: "#2c333c", metalness: 0.42, roughness: 0.32 }),
       solarMaps,
-      0.03,
+      0.02,
     ),
-    solarFrame: new THREE.MeshStandardMaterial({ color: "#c5ced6", metalness: 0.7, roughness: 0.28 }),
-    oak: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.62 }), wood, 0.035),
-    tile: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.38 }), tile, 0.03),
-    concrete: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.42 }), epoxy, 0.025),
-    paver: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), paver, 0.05),
-    metal: new THREE.MeshStandardMaterial({ color: "#c5ced6", metalness: 0.82, roughness: 0.22 }),
-    dark: new THREE.MeshStandardMaterial({ color: "#1c2128", roughness: 0.4, metalness: 0.2 }),
-    frame: new THREE.MeshStandardMaterial({ color: "#2a3138", metalness: 0.78, roughness: 0.28 }),
-    door: applyMaps(new THREE.MeshStandardMaterial({ color: "#8d5a34", roughness: 0.55 }), wood, 0.02),
-    accent: applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5 }), wood, 0.03),
-    plant: new THREE.MeshStandardMaterial({ color: "#3f7a45", roughness: 0.8 }),
-    car: new THREE.MeshStandardMaterial({ color: "#e7edf2", metalness: 0.55, roughness: 0.28 }),
-    fabric: new THREE.MeshStandardMaterial({ color: "#8d7a68", roughness: 0.86 }),
-    linen: new THREE.MeshStandardMaterial({ color: "#efe6d8", roughness: 0.8 }),
-    steel: new THREE.MeshStandardMaterial({ color: "#d5dde4", metalness: 0.85, roughness: 0.2 }),
-    trim: new THREE.MeshStandardMaterial({ color: "#f7f3eb", roughness: 0.55 }),
+    solarFrame: new THREE.MeshStandardMaterial({ color: "#8d9196", metalness: 0.62, roughness: 0.34 }),
+    oak: applyMaps(new THREE.MeshStandardMaterial({ color: "#dbc7aa", roughness: 0.78, metalness: 0 }), wood, 0.02),
+    tile: applyMaps(new THREE.MeshStandardMaterial({ color: "#e5dac7", roughness: 0.72, metalness: 0 }), tile, 0.015),
+    concrete: applyMaps(new THREE.MeshStandardMaterial({ color: "#d5d2cc", roughness: 0.7, metalness: 0 }), epoxy, 0.012),
+    paver: applyMaps(new THREE.MeshStandardMaterial({ color: "#e6e0d6", roughness: 0.86, metalness: 0 }), paver, 0.02),
+    metal: new THREE.MeshStandardMaterial({ color: "#9aa0a6", metalness: 0.7, roughness: 0.32 }),
+    dark: new THREE.MeshStandardMaterial({ color: "#2a2e33", roughness: 0.48, metalness: 0.28 }),
+    frame: new THREE.MeshStandardMaterial({ color: "#3a3f45", metalness: 0.55, roughness: 0.36 }),
+    door: applyMaps(new THREE.MeshStandardMaterial({ color: "#cbb28f", roughness: 0.8, metalness: 0 }), wood, 0.015),
+    accent: applyMaps(new THREE.MeshStandardMaterial({ color: "#e5dac7", roughness: 0.8, metalness: 0 }), wood, 0.015),
+    plant: new THREE.MeshStandardMaterial({ color: "#7d8a68", roughness: 0.9, metalness: 0 }),
+    car: new THREE.MeshStandardMaterial({ color: "#3a3f45", metalness: 0.45, roughness: 0.38 }),
+    fabric: new THREE.MeshStandardMaterial({ color: "#cbb28f", roughness: 0.9, metalness: 0 }),
+    linen: new THREE.MeshStandardMaterial({ color: "#e5dac7", roughness: 0.88, metalness: 0 }),
+    steel: new THREE.MeshStandardMaterial({ color: "#8e949a", metalness: 0.72, roughness: 0.3 }),
+    trim: new THREE.MeshStandardMaterial({ color: "#f3f0ea", roughness: 0.86, metalness: 0 }),
     glow: new THREE.MeshStandardMaterial({ color: "#fff1d2", emissive: "#ffcc88", emissiveIntensity: 0.15, roughness: 0.4 }),
     led: new THREE.MeshStandardMaterial({ color: "#7dffb0", emissive: "#3dff88", emissiveIntensity: 0.8, roughness: 0.3 }),
     poolLed: new THREE.MeshStandardMaterial({ color: "#7ee7ff", emissive: "#39d0ff", emissiveIntensity: 0.2, roughness: 0.3 }),
   };
 
-  const grass = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95 }), grassTexture(), 0.04);
-  const gravel = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }), gravelTexture(), 0.06);
-  const driveway = applyMaps(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }), concreteTexture(), 0.03);
+  const grass = new THREE.MeshStandardMaterial({ color: "#cfc8bb", roughness: 0.94, metalness: 0 });
+  const gravel = applyMaps(new THREE.MeshStandardMaterial({ color: "#d8d2c8", roughness: 0.92, metalness: 0 }), gravelTexture(), 0.03);
+  const driveway = applyMaps(new THREE.MeshStandardMaterial({ color: "#d5d2cc", roughness: 0.78, metalness: 0 }), concreteTexture(), 0.015);
 
   buildLandscape(landscape, mats as ArchMats, grass, gravel, driveway);
   buildGreenhousePlants(landscape, mats as ArchMats, pickables);
@@ -241,14 +240,20 @@ export function createViewer(
   let season: Season = "summer";
   const seasonSun: Record<Season, number> = { spring: 0.52, summer: 0.78, fall: 0.34, winter: 0.22 };
   const foliageColor: Record<Season, string> = {
-    spring: "#6fbf62",
-    summer: "#2f7a3a",
-    fall: "#c4782a",
-    winter: "#6d7a62",
+    spring: "#9aaa86",
+    summer: "#7d8a68",
+    fall: "#b08968",
+    winter: "#d5d0c6",
+  };
+  const groundColor: Record<Season, string> = {
+    spring: "#d5d2c6",
+    summer: "#cfc8bb",
+    fall: "#d4c4ae",
+    winter: "#e4e0d8",
   };
   const applySeasonLook = () => {
     mats.plant.color.set(foliageColor[season]);
-    grass.color.set(season === "winter" ? "#dfe6ea" : season === "fall" ? "#cbb56a" : season === "spring" ? "#8fbf72" : "#ffffff");
+    grass.color.set(groundColor[season]);
     winterFx.visible = season === "winter" && layers.landscape;
     mats.poolLed.emissiveIntensity = season === "winter" || timeMode !== "day" ? 1.8 : 0.15;
     mats.glow.emissiveIntensity = season === "winter" ? Math.max(mats.glow.emissiveIntensity, 0.7) : mats.glow.emissiveIntensity;
@@ -264,27 +269,25 @@ export function createViewer(
     skyUniforms.sunPosition.value.copy(sunPos);
     sun.position.copy(sunPos).multiplyScalar(90);
     sun.color.set(night ? "#9bb0d0" : golden ? "#ffb066" : "#fff6e8");
-    sun.intensity = night ? 0.12 : golden ? 1.15 : 1.55;
-    hemi.intensity = night ? 0.16 : golden ? 0.42 : 0.7;
-    hemi.color.set(night ? "#6d7ea0" : golden ? "#ffd2a1" : "#f4efe6");
-    fill.intensity = night ? 1.2 : 8;
-    patioFill.intensity = night ? 0.8 : 6;
-    renderer.toneMappingExposure = night ? 0.62 : golden ? 0.92 : 1.05;
-    scene.environmentIntensity = night ? 0.16 : golden ? 0.55 : 1;
-    const fogColor = night ? "#0c1420" : golden ? "#d7a06a" : "#8ea0b0";
-    scene.fog = new THREE.Fog(fogColor, night ? 90 : 140, night ? 220 : 280);
+    sun.intensity = night ? 0.1 : golden ? 1.05 : 1.25;
+    hemi.intensity = night ? 0.14 : golden ? 0.38 : 0.62;
+    hemi.color.set(night ? "#6d7ea0" : golden ? "#ffd2a1" : "#f7f1e6");
+    fill.intensity = night ? 1.4 : 5;
+    patioFill.intensity = night ? 0.9 : 3.5;
+    renderer.toneMappingExposure = night ? 0.64 : golden ? 0.94 : 1.02;
+    scene.environmentIntensity = night ? 0.14 : golden ? 0.42 : 0.7;
+    const fogColor = night ? "#14181e" : golden ? "#e2c2a0" : "#ddd6cc";
+    scene.fog = new THREE.Fog(fogColor, night ? 100 : 150, night ? 240 : 300);
     scene.background = new THREE.Color(fogColor);
-    sky.visible = layers.realistic;
+    sky.visible = false;
     const lightsOn = night || golden;
     nightLights.visible = lightsOn && layers.realistic;
     mats.glow.emissiveIntensity = lightsOn || season === "winter" ? 1.4 : 0.12;
     mats.poolLed.emissiveIntensity = lightsOn || season === "winter" ? 2.2 : 0.15;
     mats.led.emissiveIntensity = night ? 1.4 : 0.7;
     if (season === "winter" && !night) {
-      skyUniforms.rayleigh.value = 2.4;
-      scene.fog = new THREE.Fog("#c5d2dc", 120, 250);
-    } else {
-      skyUniforms.rayleigh.value = 1.6;
+      scene.fog = new THREE.Fog("#e4e0d8", 140, 280);
+      scene.background = new THREE.Color("#e4e0d8");
     }
     applySeasonLook();
   };
@@ -310,6 +313,9 @@ export function createViewer(
         obj.visible = true;
       }
     });
+    architecture.traverse((obj) => {
+      if (obj.userData.clayEdge) obj.visible = layers.realistic;
+    });
     const mepOn = layers.plumbing || layers.electrical || layers.hvac;
     roofGroup.visible = !cutaway && (layers.realistic || layers.wireframe);
     roofGroup.traverse((obj) => {
@@ -327,7 +333,7 @@ export function createViewer(
     dimensions.visible = layers.dimensions;
     labelRoot.style.display = layers.dimensions ? "block" : "none";
     architecture.scale.y = 1;
-    sky.visible = layers.realistic;
+    sky.visible = false;
     landscape.visible = layers.landscape && (layers.realistic || layers.wireframe);
     plinth.visible = !layers.landscape;
     applyTime(timeMode);
@@ -596,7 +602,7 @@ function roomMaterial(room: Room, mats: Record<string, THREE.Material>): THREE.M
   if (room.kind === "wet") return mats.tile;
   if (room.kind === "garage" || room.kind === "service") return mats.concrete;
   if (room.kind === "outdoor") return mats.paver;
-  if (room.id === "kitchen") return mats.tile;
+  if (room.id === "kitchen") return mats.oak;
   if (room.kind === "glass") return mats.paver;
   return mats.oak;
 }
@@ -659,6 +665,14 @@ function buildWalls(
       mesh.receiveShadow = true;
       mesh.userData.wall = true;
       group.add(mesh);
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(mesh.geometry),
+        new THREE.LineBasicMaterial({ color: "#968f84", transparent: true, opacity: 0.55 }),
+      );
+      edges.position.copy(mesh.position);
+      edges.rotation.copy(mesh.rotation);
+      edges.userData.clayEdge = true;
+      group.add(edges);
       if (!low && piece.height > 2) {
         const base = new THREE.Mesh(new THREE.BoxGeometry(piece.length, 0.28, WALL_T + 0.04), mats.trim);
         base.position.set(wx(piece.cx), 0.16, wz(piece.cy));

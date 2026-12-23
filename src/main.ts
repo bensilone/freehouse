@@ -144,7 +144,7 @@ const layerState: Record<LayerId, boolean> = {
 
 const layerBox = document.querySelector("#layer-toggles")!;
 const layerNames: [LayerId, string][] = [
-  ["realistic", "Realistic"],
+  ["realistic", "Clay Model"],
   ["wireframe", "Wireframe"],
   ["plumbing", "Plumbing & Hydronics"],
   ["electrical", "Electrical"],
