@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BEDS } from "./mep";
 import { EQUIPMENT, GREENHOUSE, type Equipment } from "./plan";
 
 const OX = 40;
@@ -25,6 +26,8 @@ export interface ArchMats {
   fabric: THREE.Material;
   linen: THREE.Material;
   steel: THREE.Material;
+  cabinet: THREE.Material;
+  counter: THREE.Material;
   glow: THREE.MeshStandardMaterial;
   led: THREE.MeshStandardMaterial;
   poolLed: THREE.MeshStandardMaterial;
@@ -223,27 +226,88 @@ export function buildWinterAccents(group: THREE.Group): void {
   }
 }
 
-export function buildGreenhouseGlass(group: THREE.Group, mats: ArchMats, pickables: THREE.Object3D[]): void {
+export function buildGreenhouseGlass(
+  walls: THREE.Group,
+  roof: THREE.Group,
+  mats: ArchMats,
+  pickables: THREE.Object3D[],
+): void {
   const g = GREENHOUSE;
+  const eave = 8.05;
   const posts: [number, number][] = [
     [0, 50],
     [0, 65],
     [15, 50],
     [15, 65],
   ];
-  for (const [x, y] of posts) box(group, mats.frame, x, 4.1, y, 0.18, 0.18, 8.2);
-  const panels: { x: number; y: number; w: number; d: number; rot: number }[] = [
-    { x: 0, y: 57.5, w: 0.06, d: 14.6, rot: 0 },
-    { x: 15, y: 57.5, w: 0.06, d: 14.6, rot: 0 },
-    { x: 7.5, y: 65, w: 14.6, d: 0.06, rot: 0 },
-  ];
-  for (const p of panels) {
-    const glass = box(group, mats.glass, p.x, 4.1, p.y, p.w, p.d, 8, false);
-    glass.userData.inspect = { title: "Greenhouse glass", lines: ["Aluminum-framed glass house", "Hydronic bench heat"] };
+  for (const [x, y] of posts) box(walls, mats.frame, x, eave / 2, y, 0.16, 0.16, eave);
+
+  const wallGlass = (x: number, y: number, w: number, d: number, h: number, cy: number) => {
+    const glass = box(walls, mats.glass, x, cy, y, w, d, h, false);
+    glass.userData.inspect = {
+      title: "Greenhouse glass",
+      lines: ["Aluminum-framed glass house", "Clear walls and pitched glass roof", "Hydronic bench heat"],
+    };
     pickables.push(glass);
+  };
+
+  // West, east, and north glass walls.
+  wallGlass(0, 57.5, 0.05, 14.7, eave - 0.2, eave / 2);
+  wallGlass(15, 57.5, 0.05, 14.7, eave - 0.2, eave / 2);
+  wallGlass(7.5, 65, 14.7, 0.05, eave - 0.2, eave / 2);
+  // South glass flanks the kitchen door at x 5.4–8.6.
+  wallGlass(2.55, 50.08, 4.7, 0.05, eave - 0.2, eave / 2);
+  wallGlass(11.9, 50.08, 5.8, 0.05, eave - 0.2, eave / 2);
+  wallGlass(7.0, 50.08, 3.3, 0.05, 0.9, 7.55);
+
+  const mullion = (x: number, y: number, w: number, d: number, h: number, cy: number) => {
+    box(walls, mats.frame, x, cy, y, w, d, h, false);
+  };
+  for (const y of [53.2, 56.4, 59.6, 62.8]) {
+    mullion(0, y, 0.08, 0.08, eave, eave / 2);
+    mullion(15, y, 0.08, 0.08, eave, eave / 2);
   }
-  const roof = box(group, mats.glass, g.x + g.w / 2, 8.2, g.y + g.d / 2, g.w, g.d, 0.08, false);
-  group.add(roof);
+  for (const x of [3.2, 7.5, 11.8]) mullion(x, 65, 0.08, 0.08, eave, eave / 2);
+  mullion(2.4, 50.08, 0.08, 0.08, eave, eave / 2);
+  mullion(12.6, 50.08, 0.08, 0.08, eave, eave / 2);
+  for (const y of [50, 65]) {
+    box(walls, mats.frame, 7.5, 4.05, y, 14.8, 0.07, 0.07, false);
+    box(walls, mats.frame, 7.5, eave, y, 14.9, 0.1, 0.1, false);
+  }
+  for (const x of [0, 15]) {
+    box(walls, mats.frame, x, 4.05, 57.5, 0.07, 14.8, 0.07, false);
+    box(walls, mats.frame, x, eave, 57.5, 0.1, 14.9, 0.1, false);
+  }
+
+  // Pitched glass roof, ridge running east-west. Clone glass so roof fading cannot opaque the windows.
+  const roofGlass = (mats.glass as THREE.MeshPhysicalMaterial).clone();
+  const ridgeY = 57.5;
+  const rise = 2.15;
+  const half = g.d / 2;
+  const slope = Math.atan2(rise, half);
+  const slopeLen = Math.hypot(half, rise);
+  for (const side of [-1, 1] as const) {
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(g.w - 0.15, 0.05, slopeLen), roofGlass);
+    pane.position.set(wx(g.x + g.w / 2), eave + rise / 2, wz(ridgeY + side * half * 0.5));
+    pane.rotation.x = side * slope;
+    pane.userData.inspect = {
+      title: "Greenhouse glass roof",
+      lines: ["Pitched clear glass", "Hides with the roof cutaway"],
+    };
+    roof.add(pane);
+    pickables.push(pane);
+  }
+  box(roof, mats.frame, g.x + g.w / 2, eave + rise, ridgeY, g.w + 0.1, 0.12, 0.12, false);
+  for (const x of [0.2, 3.75, 7.5, 11.25, 14.8]) {
+    for (const side of [-1, 1] as const) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, slopeLen), mats.frame);
+      rib.position.set(wx(x), eave + rise / 2, wz(ridgeY + side * half * 0.5));
+      rib.rotation.x = side * slope;
+      roof.add(rib);
+    }
+  }
+  box(roof, mats.frame, 0, eave, ridgeY, 0.1, g.d, 0.1, false);
+  box(roof, mats.frame, 15, eave, ridgeY, 0.1, g.d, 0.1, false);
 }
 
 export function buildPoolAndSpa(
@@ -297,22 +361,55 @@ export function buildPoolAndSpa(
 }
 
 export function buildFurniture(group: THREE.Group, mats: ArchMats): void {
-  // Kitchen island with waterfall ends, sink, faucet, stools
-  box(group, mats.tile, 12.5, 1.55, 40, 8.2, 3.2, 3.1);
-  box(group, mats.steel, 12.5, 3.16, 40, 8.3, 3.3, 0.12);
-  box(group, mats.steel, 12.2, 3.05, 40, 1.6, 1.1, 0.18);
-  cyl(group, mats.steel, 12.2, 3.45, 40.4, 0.06, 0.7);
-  box(group, mats.steel, 12.2, 3.78, 40.15, 0.08, 0.5, 0.08);
+  const cab = mats.cabinet;
+  const top = mats.counter;
+  const pull = mats.dark;
+
+  // Island: white base, charcoal top, stools on the dining side.
+  box(group, cab, 12.5, 1.5, 40, 8.2, 3.2, 3.0);
+  box(group, top, 12.5, 3.08, 40, 8.4, 3.4, 0.14);
+  box(group, pull, 10.4, 1.7, 38.45, 0.7, 0.06, 0.08);
+  box(group, pull, 14.6, 1.7, 38.45, 0.7, 0.06, 0.08);
   for (const x of [10.2, 12.5, 14.8]) {
     cyl(group, mats.dark, x, 0.85, 37.6, 0.38, 1.7);
     contactShadow(group, x, 37.6, 1.1, 1.1);
   }
-  // Cabinetry and appliances
-  box(group, mats.oak, 1.5, 1.5, 36, 2.4, 12, 3);
-  box(group, mats.oak, 12, 1.5, 48.3, 20, 2.3, 3);
-  box(group, mats.steel, 4.2, 3.2, 48.3, 2.4, 2.1, 2.6);
-  box(group, mats.dark, 7.2, 2.4, 48.3, 2.2, 2.1, 4.6);
-  box(group, mats.steel, 18.4, 1.7, 48.3, 2.2, 2.1, 2.8);
+
+  // Perimeter bases. The greenhouse door at x 5.4–8.6 stays fully open.
+  const base = (x: number, y: number, w: number, d: number) => {
+    box(group, cab, x, 1.5, y, w, d, 3.0);
+    box(group, top, x, 3.08, y, w + 0.08, d + 0.08, 0.14);
+  };
+  base(2.5, 48.55, 3.6, 2.15);
+  base(16.7, 48.55, 14.2, 2.15);
+  base(1.45, 25.0, 2.15, 5.2);
+  base(1.45, 37.0, 2.15, 4.6);
+
+  // Uppers on solid runs, clear of windows and the greenhouse door.
+  const upper = (x: number, y: number, w: number, d: number) => {
+    box(group, cab, x, 6.7, y, w, d, 2.3);
+    box(group, pull, x, 5.7, y + (d > w ? 0 : d / 2 - 0.08), Math.min(w, 0.7), 0.06, 0.08);
+  };
+  upper(2.5, 49.15, 3.4, 1.05);
+  upper(12.4, 49.15, 5.2, 1.05);
+  upper(1.15, 25.0, 1.05, 4.8);
+  upper(1.15, 37.0, 1.05, 4.2);
+
+  // Range, hood, fridge, dishwasher, undermount sink, gooseneck.
+  box(group, mats.dark, 16.6, 1.55, 48.45, 2.5, 2.05, 2.9);
+  box(group, mats.steel, 16.6, 3.12, 48.45, 2.55, 2.1, 0.08);
+  box(group, mats.steel, 16.6, 2.15, 47.45, 2.2, 0.08, 1.5);
+  box(group, mats.frame, 16.6, 7.35, 48.7, 2.8, 1.5, 0.7);
+  box(group, mats.frame, 16.6, 8.35, 49.15, 1.1, 0.7, 1.3);
+  box(group, mats.steel, 22.15, 3.15, 48.35, 2.3, 2.2, 6.2);
+  box(group, mats.dark, 22.15, 3.2, 47.3, 0.08, 0.08, 2.4);
+  box(group, mats.steel, 11.15, 1.55, 48.4, 2.15, 2.05, 2.85);
+  box(group, mats.dark, 11.15, 2.7, 47.42, 1.7, 0.06, 0.12);
+  box(group, top, 13.7, 3.1, 48.5, 2.3, 1.7, 0.08);
+  box(group, mats.steel, 13.7, 2.98, 48.5, 1.7, 1.15, 0.16);
+  cyl(group, mats.steel, 13.7, 3.55, 48.85, 0.045, 0.85);
+  box(group, mats.steel, 13.7, 3.95, 48.62, 0.06, 0.42, 0.06);
+  box(group, mats.steel, 13.7, 3.78, 48.42, 0.06, 0.06, 0.28);
 
   // Dining
   box(group, mats.oak, 12.5, 1.25, 28, 8.2, 3.6, 0.16);
@@ -342,11 +439,8 @@ export function buildFurniture(group: THREE.Group, mats: ArchMats): void {
   box(group, mats.oak, 40, 0.7, 2.6, 9.2, 1.2, 1.2);
   contactShadow(group, 40, 10, 14, 10);
 
-  // Beds
-  dressBed(group, mats, 63.5, 43, 6.6, 7.1);
-  dressBed(group, mats, 70, 30, 6.1, 5.1);
-  dressBed(group, mats, 70, 13.2, 6.1, 5.1);
-  dressBed(group, mats, 63, 4.2, 6.1, 4.6);
+  // Beds: headboards flush to solid walls, clear of doors, windows, and closets.
+  for (const bed of BEDS) dressBed(group, mats, bed.x, bed.y, bed.w, bed.d, bed.head);
 
   // Bathrooms
   vanity(group, mats, 76, 46.5);
@@ -362,15 +456,26 @@ export function buildFurniture(group: THREE.Group, mats: ArchMats): void {
   box(group, mats.dark, 63.2, 2.7, 22.6, 1.4, 0.08, 1.4);
 }
 
-function dressBed(group: THREE.Group, mats: ArchMats, x: number, y: number, w: number, d: number): void {
+function dressBed(
+  group: THREE.Group,
+  mats: ArchMats,
+  x: number,
+  y: number,
+  w: number,
+  d: number,
+  head: "north" | "south",
+): void {
+  const dir = head === "south" ? -1 : 1;
+  const headY = y + dir * (d / 2 - 0.12);
+  const pillowY = y + dir * (d / 2 - 0.7);
   box(group, mats.oak, x, 0.45, y, w, d, 0.7);
   box(group, mats.linen, x, 0.95, y, w - 0.2, d - 0.2, 0.35);
-  box(group, mats.oak, x, 1.7, y - d / 2 + 0.15, w, 0.18, 1.8);
-  box(group, mats.linen, x - w * 0.22, 1.25, y - d / 2 + 0.7, 1.5, 0.9, 0.28);
-  box(group, mats.linen, x + w * 0.22, 1.25, y - d / 2 + 0.7, 1.5, 0.9, 0.28);
-  box(group, mats.oak, x - w / 2 - 0.7, 0.7, y - d / 2 + 0.6, 1.1, 1.1, 1.2);
-  box(group, mats.oak, x + w / 2 + 0.7, 0.7, y - d / 2 + 0.6, 1.1, 1.1, 1.2);
-  contactShadow(group, x, y, w + 1, d);
+  box(group, mats.oak, x, 1.7, headY, w, 0.16, 1.8);
+  box(group, mats.linen, x - w * 0.22, 1.25, pillowY, 1.5, 0.9, 0.28);
+  box(group, mats.linen, x + w * 0.22, 1.25, pillowY, 1.5, 0.9, 0.28);
+  box(group, mats.oak, x - w / 2 - 0.7, 0.7, headY - dir * 0.45, 1.1, 1.1, 1.2);
+  box(group, mats.oak, x + w / 2 + 0.7, 0.7, headY - dir * 0.45, 1.1, 1.1, 1.2);
+  contactShadow(group, x, y, w + 1.6, d);
 }
 
 function vanity(group: THREE.Group, mats: ArchMats, x: number, y: number): void {
@@ -499,10 +604,18 @@ export function buildNightLights(group: THREE.Group, mats: ArchMats): THREE.Grou
     [12, 40],
     [40, 8],
     [40, 16],
+    [32, 27],
+    [48, 27],
     [64, 42],
+    [76, 45.5],
     [70, 30],
     [70, 13],
     [63, 4],
+    [74, 21.5],
+    [76, 2.4],
+    [56.5, 22],
+    [14, 10],
+    [7.5, 57.5],
   ] as const) {
     can(x, y);
   }
